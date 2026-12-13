@@ -362,12 +362,62 @@ async function addExtension(kind) {
 $('#addExtFolderBtn').addEventListener('click', () => addExtension('folder'));
 $('#addExtFileBtn').addEventListener('click', () => addExtension('file'));
 
+// ---- Auto update ----
+// Banner ditaruh di sidebar agar tidak tertutup view browsing native.
+let updateDismissedFor = null; // versi yang ditunda user lewat tombol Nanti
+function renderUpdate(state) {
+  if (!state) return;
+  const banner = $('#updateBanner');
+  const actionable = ['available', 'downloading', 'downloaded'].includes(state.status);
+  const dismissed = state.version && updateDismissedFor === state.version && state.status !== 'downloading';
+  banner.hidden = !actionable || dismissed;
+  if (actionable) {
+    $('#updateBannerTitle').textContent = state.status === 'downloaded'
+      ? `Update ${state.version} siap dipasang`
+      : `Update versi ${state.version} tersedia`;
+    $('#updateBannerText').textContent = state.message || '';
+    const action = $('#updateBannerAction');
+    action.textContent = state.status === 'downloaded' ? 'Pasang dan mulai ulang' : 'Unduh sekarang';
+    action.disabled = state.status === 'downloading';
+    if (state.status === 'downloading') action.textContent = `Mengunduh ${state.percent || 0}%`;
+    $('#updateBannerLater').hidden = state.status === 'downloading';
+  }
+  const percent = typeof state.percent === 'number' ? state.percent : null;
+  for (const [wrap, bar] of [['#updateProgressWrap', '#updateProgressBar'], ['#settingsProgressWrap', '#settingsProgressBar']]) {
+    $(wrap).hidden = !(state.status === 'downloading' && percent !== null);
+    if (percent !== null) $(bar).style.width = `${percent}%`;
+  }
+  $('#updateStatusText').textContent = state.message || 'Aplikasi memeriksa update otomatis saat dibuka.';
+  $('#checkUpdateBtn').disabled = ['checking', 'downloading'].includes(state.status);
+  $('#downloadUpdateBtn').hidden = state.status !== 'available';
+  $('#installUpdateBtn').hidden = state.status !== 'downloaded';
+}
+window.athar.onUpdateState(renderUpdate);
+$('#checkUpdateBtn').addEventListener('click', async () => {
+  $('#updateStatusText').textContent = 'Memeriksa update...';
+  renderUpdate(await window.athar.checkUpdate());
+});
+$('#downloadUpdateBtn').addEventListener('click', async () => renderUpdate(await window.athar.downloadUpdate()));
+$('#installUpdateBtn').addEventListener('click', () => window.athar.installUpdate());
+$('#updateBannerAction').addEventListener('click', async () => {
+  const state = await window.athar.updateState();
+  if (state.status === 'downloaded') window.athar.installUpdate();
+  else if (state.status === 'available') renderUpdate(await window.athar.downloadUpdate());
+});
+$('#updateBannerLater').addEventListener('click', async () => {
+  const state = await window.athar.updateState();
+  updateDismissedFor = state.version;
+  $('#updateBanner').hidden = true;
+  toast('Update ditunda. Periksa lagi kapan saja lewat Pengaturan, bagian Pembaruan.');
+});
+
 // ---- Mulai ----
 (async () => {
   settings = await window.athar.getSettings();
   await applyTheme();
   accounts = await window.athar.listAccounts();
   renderTabs();
+  renderUpdate(await window.athar.updateState());
   if (settings.startup === 'restore' && Array.isArray(settings.openTabs)) {
     for (const id of settings.openTabs) {
       if (accounts.some(a => a.id === id)) await openAccount(id);

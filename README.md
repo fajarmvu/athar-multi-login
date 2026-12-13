@@ -4,7 +4,7 @@ Aplikasi Windows untuk mengelola banyak akun login (Muse, Facebook, Threads, Ins
 
 ## Cara pakai
 
-1. Pasang `AtharMultiLogin-Setup-0.2.0.exe`, lalu buka aplikasinya.
+1. Pasang `AtharMultiLogin-Setup-0.3.0.exe`, lalu buka aplikasinya.
 2. Aplikasi mulai kosong tanpa akun bawaan. Klik **Tambah akun**, pilih platform (Muse, Facebook, Threads, Instagram, X, atau Custom dengan URL bebas), lalu klik nama akun di sidebar untuk membukanya sebagai tab dan login seperti biasa.
 3. Klik akun lain untuk membuka tab berikutnya. Pindah akun cukup klik tab atau nama akun di sidebar.
 4. Tombol **Tambah akun** untuk akun baru. Tombol titik tiga di baris akun untuk mengubah nama, URL awal, proxy, user-agent, catatan, atau menghapus akun.
@@ -31,7 +31,18 @@ Proxy opsional per akun, format `socks5://host:port` atau `http://host:port`. Us
 
 ## Build
 
-Push ke `main` memicu GitHub Actions (windows-latest) yang membangun installer NSIS dan mengunggahnya sebagai artifact `AtharMultiLogin-Installer`.
+Push ke `main` memicu GitHub Actions (windows-latest) yang membangun installer NSIS dan mengunggahnya sebagai artifact `AtharMultiLogin-Installer`. Push tag `vX.Y.Z` (mengikuti versi di `package.json`) membangun lalu menerbitkan GitHub Release berisi installer, `latest.yml`, dan blockmap untuk auto update.
+
+## Auto update (v0.3.0)
+
+Mulai v0.3.0 aplikasi bisa memperbarui dirinya sendiri dari GitHub Releases repo ini:
+
+1. Saat aplikasi dibuka, aplikasi memeriksa update otomatis di latar belakang. Bila offline, pemeriksaan gagal diam-diam tanpa mengganggu.
+2. Bila ada versi baru, muncul notifikasi di sidebar berisi nomor versinya, dengan tombol **Unduh sekarang** dan **Nanti**. Pemeriksaan manual juga tersedia lewat **Pengaturan**, bagian **Pembaruan**, tombol **Periksa update**.
+3. Unduhan berjalan di dalam aplikasi dengan progres persen. Selesai unduh, tombol **Pasang dan mulai ulang** menutup aplikasi, memasang versi baru, lalu membukanya lagi. Data akun dan sesi login tidak hilang karena tersimpan di folder userData, terpisah dari folder program.
+4. Memilih **Nanti** menunda notifikasi untuk versi itu selama aplikasi berjalan. Update tetap bisa diperiksa dan dipasang kapan saja lewat Pengaturan.
+
+Catatan: versi sebelum 0.3.0 belum punya fitur updater, jadi pindah ke 0.3.0 harus pasang installer manual sekali. Update sesudahnya otomatis. Installer belum ditandatangani (code signing), jadi Windows SmartScreen mungkin tetap menampilkan peringatan saat update memasang versi baru, pilih **More info** lalu **Run anyway** bila muncul.
 
 ## Pengaturan (v0.2.0)
 

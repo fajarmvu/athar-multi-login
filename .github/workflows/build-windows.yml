@@ -3,7 +3,11 @@ name: Build Windows Installer
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -15,9 +19,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx electron-builder --win nsis --publish never
+      # Push tag vX.Y.Z menerbitkan GitHub Release berisi installer,
+      # latest.yml, dan blockmap untuk auto update di dalam aplikasi.
+      # Push biasa ke main hanya membangun artifact, tanpa rilis.
+      - name: Build dan publikasikan rilis
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --publish always
+      - name: Build saja (tanpa rilis)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: AtharMultiLogin-Installer
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/latest.yml
+            dist/*.blockmap
           if-no-files-found: error

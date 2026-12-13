@@ -224,3 +224,18 @@ button.round:hover { opacity: .85; background: var(--text); }
 .newTab:hover { background: var(--hover); color: var(--text); }
 #toolbar { border-top: none; background: var(--bg); }
 .extRow { background: var(--sidebar); border-radius: 12px; }
+
+/* Notifikasi auto update di sidebar */
+#updateBanner {
+  margin: 0 10px 10px; padding: 12px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--active);
+}
+#updateBanner strong { display: block; font-size: 13px; }
+#updateBanner p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+#updateBanner .row { margin-top: 10px; }
+.updateProgress {
+  height: 6px; border-radius: 999px; background: var(--hover);
+  overflow: hidden; margin-top: 10px; max-width: 520px;
+}
+.updateProgress span { display: block; height: 100%; width: 0; background: var(--accent); }
+#settingsProgressWrap { margin-bottom: 4px; }

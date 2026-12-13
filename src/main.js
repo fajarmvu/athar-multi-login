@@ -62,6 +62,63 @@ function send(channel, payload) {
 }
 function toast(message) { send('app:toast', message); }
 
+// ---- Auto update (GitHub Releases, hanya di build terpasang) ----
+// Di mode pengembangan updater tidak dijalankan agar tidak error dan tidak
+// mengganggu. Pemeriksaan otomatis saat aplikasi dibuka gagal diam-diam
+// bila offline; pemeriksaan manual melaporkan hasilnya ke renderer.
+let updateState = { status: 'idle', version: null, percent: null, message: '' };
+let manualCheck = false;
+function setUpdateState(patch) {
+  updateState = { ...updateState, ...patch };
+  send('update:state', { ...updateState });
+  return { ...updateState };
+}
+function setupAutoUpdate() {
+  if (!app.isPackaged) return;
+  let autoUpdater;
+  try { ({ autoUpdater } = require('electron-updater')); }
+  catch { return; }
+  autoUpdater.autoDownload = false; // unduh setelah user menekan tombol di aplikasi
+  autoUpdater.autoInstallOnAppQuit = false; // pasang hanya lewat tombol Pasang dan mulai ulang
+  autoUpdater.on('checking-for-update', () => setUpdateState({ status: 'checking', percent: null, message: 'Memeriksa update...' }));
+  autoUpdater.on('update-available', (info) => {
+    setUpdateState({ status: 'available', version: info.version, percent: null, message: `Versi baru ${info.version} tersedia.` });
+    if (Notification.isSupported()) {
+      new Notification({ title: 'Athar Multi Login', body: `Update versi ${info.version} tersedia. Buka aplikasi untuk mengunduhnya.` }).show();
+    }
+  });
+  autoUpdater.on('update-not-available', (info) => {
+    setUpdateState({ status: 'uptodate', version: info ? info.version : app.getVersion(), percent: null, message: 'Aplikasi sudah versi terbaru.' });
+    if (manualCheck) toast('Aplikasi sudah versi terbaru.');
+    manualCheck = false;
+  });
+  autoUpdater.on('download-progress', (progress) => {
+    const percent = Math.round(progress.percent || 0);
+    setUpdateState({ status: 'downloading', percent, message: `Mengunduh update ${percent}%...` });
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    setUpdateState({ status: 'downloaded', version: info.version, percent: 100, message: `Update versi ${info.version} selesai diunduh dan siap dipasang.` });
+    toast(`Update versi ${info.version} siap dipasang.`);
+  });
+  autoUpdater.on('error', (err) => {
+    setUpdateState({ status: 'error', percent: null, message: `Pemeriksaan update gagal: ${err && err.message ? err.message : err}` });
+    if (manualCheck) toast('Pemeriksaan update gagal. Periksa koneksi internet lalu coba lagi.');
+    manualCheck = false;
+  });
+  // Cek otomatis beberapa detik setelah jendela terbuka, tidak mengganggu.
+  setTimeout(() => { autoUpdater.checkForUpdates().catch(() => { /* offline, diam saja */ }); }, 4000);
+}
+async function checkForUpdates(manual) {
+  if (!app.isPackaged) {
+    return setUpdateState({ status: 'dev', version: null, percent: null, message: 'Auto update hanya aktif di aplikasi terpasang, bukan mode pengembangan.' });
+  }
+  manualCheck = Boolean(manual);
+  const { autoUpdater } = require('electron-updater');
+  try { await autoUpdater.checkForUpdates(); }
+  catch { /* error dilaporkan lewat event error */ }
+  return { ...updateState };
+}
+
 function tabState(id) {
   const view = views.get(id);
   if (!view) return null;
@@ -304,6 +361,7 @@ function createWindow() {
 app.whenReady().then(() => {
   loadState();
   createWindow();
+  setupAutoUpdate();
   nativeTheme.on('updated', () => send('theme:system', nativeTheme.shouldUseDarkColors));
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
@@ -408,6 +466,23 @@ ipcMain.handle('privacy:clearSession', async (_e, id) => {
   const sess = session.fromPartition(`persist:account-${id}`);
   await sess.clearStorageData();
   await sess.clearCache();
+  return true;
+});
+ipcMain.handle('update:state', () => ({ ...updateState }));
+ipcMain.handle('update:check', () => checkForUpdates(true));
+ipcMain.handle('update:download', async () => {
+  if (!app.isPackaged) return { ...updateState };
+  const { autoUpdater } = require('electron-updater');
+  setUpdateState({ status: 'downloading', percent: 0, message: 'Mengunduh update 0%...' });
+  try { await autoUpdater.downloadUpdate(); }
+  catch { /* error dilaporkan lewat event error */ }
+  return { ...updateState };
+});
+ipcMain.handle('update:install', () => {
+  if (!app.isPackaged || updateState.status !== 'downloaded') return false;
+  const { autoUpdater } = require('electron-updater');
+  // quitAndInstall menutup aplikasi, memasang versi baru, lalu membukanya lagi.
+  setImmediate(() => autoUpdater.quitAndInstall(false, true));
   return true;
 });
 ipcMain.handle('app:about', () => ({

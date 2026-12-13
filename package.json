@@ -19,7 +19,15 @@
       "artifactName": "AtharMultiLogin-Setup-${version}.${ext}",
       "icon": "build/icon.ico",
       "target": "nsis"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "fajarmvu",
+        "repo": "athar-multi-login",
+        "releaseType": "release"
+      }
+    ]
   },
   "description": "Multi akun login dengan sesi terisolasi per akun",
   "devDependencies": {
@@ -34,5 +42,8 @@
     "dist": "electron-builder --win nsis",
     "start": "electron ."
   },
-  "version": "0.2.0"
+  "version": "0.3.0",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
 }

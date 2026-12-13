@@ -28,6 +28,15 @@
   </div>
   <div id="platformFilter" role="tablist" aria-label="Filter platform"></div>
   <nav id="accountList" aria-label="Daftar akun"></nav>
+  <div id="updateBanner" hidden>
+    <strong id="updateBannerTitle">Update tersedia</strong>
+    <p id="updateBannerText"></p>
+    <div class="updateProgress" id="updateProgressWrap" hidden><span id="updateProgressBar"></span></div>
+    <div class="row">
+      <button id="updateBannerAction" class="primary" type="button">Unduh sekarang</button>
+      <button id="updateBannerLater" type="button">Nanti</button>
+    </div>
+  </div>
   <footer>Sesi tiap akun terpisah dan tersimpan di komputer ini.</footer>
 </aside>
 
@@ -88,6 +97,16 @@
       <button id="clearSessionBtn" type="button" class="danger">Hapus data sesi akun</button>
     </div>
     <p class="hint">Hapus data sesi mengeluarkan akun dari semua situs (cookie dan penyimpanan lokal dihapus) dan menutup tab-nya. Akun lain tidak terpengaruh.</p>
+
+    <h2>Pembaruan</h2>
+    <p class="hint" id="updateStatusText">Aplikasi memeriksa update otomatis saat dibuka.</p>
+    <div class="updateProgress" id="settingsProgressWrap" hidden><span id="settingsProgressBar"></span></div>
+    <div class="row">
+      <button id="checkUpdateBtn" type="button">Periksa update</button>
+      <button id="downloadUpdateBtn" class="primary" type="button" hidden>Unduh sekarang</button>
+      <button id="installUpdateBtn" class="primary" type="button" hidden>Pasang dan mulai ulang</button>
+    </div>
+    <p class="hint">Update diunduh di dalam aplikasi. Setelah selesai, tombol Pasang dan mulai ulang menutup aplikasi, memasang versi baru, lalu membukanya lagi. Data akun dan sesi login tidak hilang.</p>
 
     <h2>Tentang</h2>
     <dl id="aboutList"></dl>
