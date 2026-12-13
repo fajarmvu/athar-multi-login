@@ -88,3 +88,33 @@ dialog label input, dialog label select { margin-top: 4px; font-weight: 400; }
 .row { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
 .spacer { flex: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Pengaturan dan Ekstensi */
+.sideLinks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.page { flex: 1; overflow-y: auto; background: var(--surface); padding: 22px 28px 40px; }
+.page[hidden], #webArea[hidden] { display: none; }
+.page h1 { font-size: 18px; margin: 0 0 6px; }
+.page h2 { font-size: 13px; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.page .field { display: block; max-width: 520px; margin-bottom: 12px; font-weight: 600; }
+.page .field input, .page .field select { margin-top: 4px; font-weight: 400; }
+.inlineRow { display: flex; gap: 8px; margin-top: 4px; }
+.inlineRow input { flex: 1; margin-top: 0; }
+.inlineRow button { white-space: nowrap; }
+.page .row { justify-content: flex-start; }
+#aboutList { display: grid; grid-template-columns: 180px 1fr; gap: 6px 16px; max-width: 720px; margin: 0; }
+#aboutList dt { color: var(--muted); }
+#aboutList dd { margin: 0; word-break: break-all; }
+.extRow {
+  display: flex; align-items: center; gap: 14px; max-width: 720px;
+  border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-top: 10px;
+}
+.extRow .meta { flex: 1; min-width: 0; }
+.extRow .name { display: block; font-weight: 600; }
+.extRow .sub { display: block; color: var(--muted); font-size: 12px; }
+.extRow .switch { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.extRow .switch input { width: auto; }
+#toast {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  max-width: min(560px, 90vw); background: var(--text); color: var(--bg);
+  border-radius: 6px; padding: 10px 16px; z-index: 50;
+}

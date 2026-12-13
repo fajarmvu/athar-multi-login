@@ -1,1 +1,38 @@
-{"author":"Athar Digital","build":{"appId":"com.adpai.atharmultilogin","files":["src/**/*","package.json"],"nsis":{"allowToChangeInstallationDirectory":true,"createDesktopShortcut":true,"createStartMenuShortcut":true,"oneClick":false,"perMachine":false,"shortcutName":"Athar Multi Login"},"productName":"Athar Multi Login","win":{"artifactName":"AtharMultiLogin-Setup-${version}.${ext}","icon":"build/icon.ico","target":"nsis"}},"description":"Multi akun login dengan sesi terisolasi per akun","devDependencies":{"electron":"^45.0.0","electron-builder":"^26.0.0"},"license":"UNLICENSED","main":"src/main.js","name":"athar-multi-login","private":true,"scripts":{"dist":"electron-builder --win nsis","start":"electron ."},"version":"0.1.0"}
+{
+  "author": "Athar Digital",
+  "build": {
+    "appId": "com.adpai.atharmultilogin",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "oneClick": false,
+      "perMachine": false,
+      "shortcutName": "Athar Multi Login"
+    },
+    "productName": "Athar Multi Login",
+    "win": {
+      "artifactName": "AtharMultiLogin-Setup-${version}.${ext}",
+      "icon": "build/icon.ico",
+      "target": "nsis"
+    }
+  },
+  "description": "Multi akun login dengan sesi terisolasi per akun",
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "name": "athar-multi-login",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --win nsis",
+    "start": "electron ."
+  },
+  "version": "0.2.0"
+}

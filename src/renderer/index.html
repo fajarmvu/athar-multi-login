@@ -18,6 +18,10 @@
     <button id="addBtn" class="primary">Tambah akun</button>
   </div>
   <nav id="accountList" aria-label="Daftar akun"></nav>
+  <div class="sideLinks">
+    <button id="extensionsBtn">Ekstensi</button>
+    <button id="settingsBtn">Pengaturan</button>
+  </div>
   <footer>Sesi tiap akun terpisah dan tersimpan di komputer ini.</footer>
 </aside>
 
@@ -35,6 +39,63 @@
       <h1>Belum ada akun dibuka</h1>
       <p>Pilih akun di sidebar kiri. Akun yang dibuka tampil sebagai tab di sini, sidebar tetap di tempatnya.</p>
     </div>
+  </section>
+
+  <section id="settingsView" class="page" hidden>
+    <h1>Pengaturan</h1>
+
+    <h2>Tampilan</h2>
+    <label class="field">Tema
+      <select id="setTheme">
+        <option value="system">Ikut sistem</option>
+        <option value="light">Terang</option>
+        <option value="dark">Gelap</option>
+      </select>
+    </label>
+
+    <h2>Akun dan tab</h2>
+    <label class="field">URL awal default untuk akun baru
+      <input id="setDefaultUrl" type="text" maxlength="500" placeholder="Contoh: https://muse.ai">
+    </label>
+    <label class="field">Saat aplikasi dibuka
+      <select id="setStartup">
+        <option value="empty">Mulai kosong, tidak membuka tab</option>
+        <option value="restore">Buka kembali tab terakhir</option>
+      </select>
+    </label>
+
+    <h2>Unduhan</h2>
+    <label class="field">Folder unduhan
+      <span class="inlineRow">
+        <input id="setDownloadDir" type="text" readonly placeholder="Folder Downloads bawaan Windows">
+        <button id="chooseDownloadBtn" type="button">Pilih folder</button>
+      </span>
+    </label>
+    <p class="hint">File yang diunduh dari tab akun mana pun masuk ke folder ini. Notifikasi muncul saat unduhan selesai.</p>
+
+    <h2>Privasi per akun</h2>
+    <label class="field">Akun
+      <select id="privacyAccount"></select>
+    </label>
+    <div class="row">
+      <button id="clearCacheBtn" type="button">Hapus cache akun</button>
+      <button id="clearSessionBtn" type="button" class="danger">Hapus data sesi akun</button>
+    </div>
+    <p class="hint">Hapus data sesi mengeluarkan akun dari semua situs (cookie dan penyimpanan lokal dihapus) dan menutup tab-nya. Akun lain tidak terpengaruh.</p>
+
+    <h2>Tentang</h2>
+    <dl id="aboutList"></dl>
+  </section>
+
+  <section id="extensionsView" class="page" hidden>
+    <h1>Ekstensi Chrome</h1>
+    <p class="hint">Ekstensi yang aktif dimuat ke sesi semua akun saat tab dibuka. Pasang dari folder unpacked (berisi manifest.json) atau file .zip/.crx.</p>
+    <div class="row">
+      <button id="addExtFolderBtn" class="primary" type="button">Tambah dari folder</button>
+      <button id="addExtFileBtn" type="button">Tambah dari file zip/crx</button>
+    </div>
+    <div id="extensionList"></div>
+    <p class="hint">Catatan jujur: aplikasi ini berbasis Electron, jadi tidak semua API Chrome didukung dan sebagian ekstensi mungkin tidak berjalan penuh. Pasang langsung dari Chrome Web Store belum didukung, gunakan folder atau file zip/crx. Setelah mengaktifkan atau menonaktifkan ekstensi, muat ulang tab akun agar halaman memakai status terbaru.</p>
   </section>
 </main>
 
@@ -61,6 +122,8 @@
     </div>
   </form>
 </dialog>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="renderer.js"></script>
 </body>

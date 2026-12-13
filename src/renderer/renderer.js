@@ -1,23 +1,42 @@
 const $ = (s) => document.querySelector(s);
 const PLATFORMS = ['Muse', 'Instagram', 'Facebook', 'Gmail', 'Lainnya'];
 let accounts = [];
+let settings = { theme: 'system', defaultUrl: '', startup: 'empty', downloadDir: '', openTabs: [] };
 const openTabs = new Map(); // id -> state
 let activeId = null;
 let editingId = null;
+let internalPage = null; // null | 'settings' | 'extensions'
 
-// ---- Tema: ikut sistem, toggle manual disimpan lokal ----
-async function initTheme() {
-  const saved = localStorage.getItem('theme');
-  const dark = saved ? saved === 'dark' : await window.athar.systemDark();
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  window.athar.onSystemTheme((isDark) => {
-    if (!localStorage.getItem('theme')) document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-  });
+// ---- Overlay: dialog dan halaman internal harus di atas view browsing ----
+// WebContentsView native selalu menutupi DOM, jadi selama dialog akun,
+// Pengaturan, atau Ekstensi terbuka, view browsing disembunyikan proses utama.
+function syncOverlay() {
+  window.athar.setOverlay(Boolean(internalPage) || $('#accountDialog').open);
 }
-$('#themeBtn').addEventListener('click', () => {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem('theme', next);
+
+// ---- Toast ----
+let toastTimer = null;
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+}
+window.athar.onToast(toast);
+
+// ---- Tema dari pengaturan ----
+async function applyTheme() {
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && await window.athar.systemDark());
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#setTheme').value = settings.theme;
+}
+window.athar.onSystemTheme(() => { if (settings.theme === 'system') applyTheme(); });
+$('#themeBtn').addEventListener('click', async () => {
+  settings = await window.athar.setSettings({
+    theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+  });
+  applyTheme();
 });
 
 // ---- Sidebar ----
@@ -63,7 +82,7 @@ function renderTabs() {
     const account = accounts.find(a => a.id === id);
     if (!account) continue;
     const tab = document.createElement('div');
-    tab.className = 'tab' + (id === activeId ? ' active' : '');
+    tab.className = 'tab' + (id === activeId && !internalPage ? ' active' : '');
     tab.setAttribute('role', 'tab');
     tab.innerHTML = '<span class="label"></span><button class="close" title="Tutup tab" aria-label="Tutup tab">&times;</button>';
     tab.querySelector('.label').textContent = account.name + (state.loading ? ' ...' : '');
@@ -79,17 +98,28 @@ function renderTabs() {
   $('#address').disabled = !state;
   if (state && document.activeElement !== $('#address')) $('#address').value = state.url || '';
   const account = accounts.find(a => a.id === activeId);
-  $('#sessionInfo').textContent = account
+  $('#sessionInfo').textContent = account && !internalPage
     ? `Sesi terisolasi: ${account.name}${account.proxy ? ', proxy aktif' : ''}` : '';
   renderSidebar();
   reportBounds();
 }
 
+function showInternalPage(page) {
+  internalPage = page;
+  $('#settingsView').hidden = page !== 'settings';
+  $('#extensionsView').hidden = page !== 'extensions';
+  $('#webArea').hidden = Boolean(page);
+  syncOverlay();
+  renderTabs();
+}
+
 async function openAccount(id) {
+  showInternalPage(null);
   const state = await window.athar.openTab(id);
   if (state) { openTabs.set(id, state); activeId = id; renderTabs(); }
 }
 async function activate(id) {
+  showInternalPage(null);
   const state = await window.athar.activateTab(id);
   if (state) { openTabs.set(id, state); activeId = id; renderTabs(); }
 }
@@ -112,6 +142,7 @@ $('#search').addEventListener('input', renderSidebar);
 
 // Area web: laporkan posisi ke proses utama agar view akun menempel tepat.
 function reportBounds() {
+  if (internalPage) return;
   const r = $('#webArea').getBoundingClientRect();
   window.athar.setBounds({ x: r.x, y: r.y, width: r.width, height: r.height });
 }
@@ -127,12 +158,15 @@ function showDialog(account) {
   const f = $('#accountForm');
   f.name.value = account ? account.name : '';
   f.platform.value = account ? account.platform : 'Muse';
-  f.url.value = account ? account.url : '';
+  f.url.value = account ? account.url : (settings.defaultUrl || '');
   f.proxy.value = account ? account.proxy : '';
   f.userAgent.value = account ? account.userAgent : '';
   f.note.value = account ? account.note : '';
   dialog.showModal();
+  syncOverlay(); // sembunyikan view browsing agar dialog bisa diklik dan diisi
+  f.name.focus();
 }
+dialog.addEventListener('close', syncOverlay); // Batal, Escape, dan Simpan semua lewat sini
 $('#addBtn').addEventListener('click', () => showDialog(null));
 $('#cancelBtn').addEventListener('click', () => dialog.close());
 $('#deleteBtn').addEventListener('click', async () => {
@@ -144,6 +178,7 @@ $('#deleteBtn').addEventListener('click', async () => {
   if (activeId === editingId) activeId = null;
   accounts = await window.athar.listAccounts();
   dialog.close(); renderTabs();
+  toast(`Akun ${account.name} dihapus.`);
 });
 $('#accountForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -156,10 +191,126 @@ $('#accountForm').addEventListener('submit', async (e) => {
   else await window.athar.addAccount(data);
   accounts = await window.athar.listAccounts();
   dialog.close(); renderTabs();
+  toast(editingId ? 'Perubahan akun disimpan.' : `Akun ${data.name} ditambahkan. Klik namanya di sidebar untuk membuka.`);
 });
 
+// ---- Pengaturan ----
+async function renderSettings() {
+  settings = await window.athar.getSettings();
+  $('#setTheme').value = settings.theme;
+  $('#setDefaultUrl').value = settings.defaultUrl || '';
+  $('#setStartup').value = settings.startup;
+  $('#setDownloadDir').value = settings.downloadDir || '';
+  const select = $('#privacyAccount');
+  select.innerHTML = '';
+  for (const a of accounts) {
+    const opt = document.createElement('option');
+    opt.value = a.id;
+    opt.textContent = `${a.name} (${a.platform})`;
+    select.appendChild(opt);
+  }
+  const about = await window.athar.about();
+  $('#aboutList').innerHTML = '';
+  for (const [label, value] of [
+    ['Nama aplikasi', about.name],
+    ['Versi', about.version],
+    ['Folder data', about.userData],
+    ['Folder unduhan aktif', about.downloads]
+  ]) {
+    const dt = document.createElement('dt'); dt.textContent = label;
+    const dd = document.createElement('dd'); dd.textContent = value;
+    $('#aboutList').append(dt, dd);
+  }
+}
+$('#settingsBtn').addEventListener('click', async () => { await renderSettings(); showInternalPage('settings'); });
+$('#setTheme').addEventListener('change', async (e) => {
+  settings = await window.athar.setSettings({ theme: e.target.value });
+  applyTheme();
+});
+$('#setDefaultUrl').addEventListener('change', async (e) => {
+  settings = await window.athar.setSettings({ defaultUrl: e.target.value.trim() });
+  toast('URL awal default disimpan.');
+});
+$('#setStartup').addEventListener('change', async (e) => {
+  settings = await window.athar.setSettings({ startup: e.target.value });
+  toast('Perilaku saat aplikasi dibuka disimpan.');
+});
+$('#chooseDownloadBtn').addEventListener('click', async () => {
+  const dir = await window.athar.chooseDownloadDir();
+  if (dir) { $('#setDownloadDir').value = dir; settings.downloadDir = dir; toast('Folder unduhan disimpan.'); }
+  syncOverlay();
+});
+$('#clearCacheBtn').addEventListener('click', async () => {
+  const id = $('#privacyAccount').value;
+  const account = accounts.find(a => a.id === id);
+  if (!account || !confirm(`Hapus cache akun ${account.name}? Login tidak terpengaruh.`)) return;
+  await window.athar.clearCache(id);
+  toast(`Cache akun ${account.name} dihapus.`);
+});
+$('#clearSessionBtn').addEventListener('click', async () => {
+  const id = $('#privacyAccount').value;
+  const account = accounts.find(a => a.id === id);
+  if (!account || !confirm(`Hapus data sesi akun ${account.name}? Akun akan keluar dari semua situs dan tab-nya ditutup.`)) return;
+  await window.athar.clearSession(id);
+  openTabs.delete(id);
+  if (activeId === id) activeId = null;
+  renderTabs();
+  toast(`Data sesi akun ${account.name} dihapus.`);
+});
+
+// ---- Ekstensi ----
+async function renderExtensions() {
+  const list = await window.athar.listExtensions();
+  const wrap = $('#extensionList');
+  wrap.innerHTML = '';
+  if (!list.length) {
+    wrap.innerHTML = '<p class="hint">Belum ada ekstensi terpasang.</p>';
+    return;
+  }
+  for (const ext of list) {
+    const row = document.createElement('div');
+    row.className = 'extRow';
+    row.innerHTML = `<span class="meta"><span class="name"></span><span class="sub"></span></span>
+      <label class="switch"><input type="checkbox"> Aktif</label>
+      <button class="danger" type="button">Hapus</button>`;
+    row.querySelector('.name').textContent = ext.name;
+    row.querySelector('.sub').textContent = ext.version ? `Versi ${ext.version}` : 'Versi tidak diketahui';
+    const checkbox = row.querySelector('input[type="checkbox"]');
+    checkbox.checked = ext.enabled;
+    checkbox.addEventListener('change', async () => {
+      await window.athar.toggleExtension(ext.id, checkbox.checked);
+      toast(`Ekstensi ${ext.name} ${checkbox.checked ? 'diaktifkan' : 'dinonaktifkan'}. Muat ulang tab akun untuk menerapkan ke halaman yang sudah terbuka.`);
+    });
+    row.querySelector('button.danger').addEventListener('click', async () => {
+      if (!confirm(`Hapus ekstensi ${ext.name}?`)) return;
+      await window.athar.deleteExtension(ext.id);
+      renderExtensions();
+      toast(`Ekstensi ${ext.name} dihapus.`);
+    });
+    wrap.appendChild(row);
+  }
+}
+$('#extensionsBtn').addEventListener('click', async () => { await renderExtensions(); showInternalPage('extensions'); });
+async function addExtension(kind) {
+  const result = kind === 'folder' ? await window.athar.addExtensionFolder() : await window.athar.addExtensionFile();
+  syncOverlay();
+  if (result.canceled) return;
+  if (!result.ok) { toast(`Gagal menambah ekstensi: ${result.error}`); return; }
+  await renderExtensions();
+  toast(`Ekstensi ${result.ext.name} terpasang dan aktif untuk semua akun.`);
+}
+$('#addExtFolderBtn').addEventListener('click', () => addExtension('folder'));
+$('#addExtFileBtn').addEventListener('click', () => addExtension('file'));
+
+// ---- Mulai ----
 (async () => {
-  await initTheme();
+  settings = await window.athar.getSettings();
+  await applyTheme();
   accounts = await window.athar.listAccounts();
   renderTabs();
+  if (settings.startup === 'restore' && Array.isArray(settings.openTabs)) {
+    for (const id of settings.openTabs) {
+      if (accounts.some(a => a.id === id)) await openAccount(id);
+    }
+  }
 })();

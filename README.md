@@ -4,7 +4,7 @@ Aplikasi Windows untuk mengelola banyak akun login (Muse, Instagram, Facebook, G
 
 ## Cara pakai
 
-1. Pasang `AtharMultiLogin-Setup-0.1.0.exe`, lalu buka aplikasinya.
+1. Pasang `AtharMultiLogin-Setup-0.2.0.exe`, lalu buka aplikasinya.
 2. Klik akun di sidebar untuk membukanya sebagai tab. Login seperti biasa di tab itu.
 3. Klik akun lain untuk membuka tab berikutnya. Pindah akun cukup klik tab atau nama akun di sidebar.
 4. Tombol **Tambah akun** untuk akun baru. Tombol titik tiga di baris akun untuk mengubah nama, URL awal, proxy, user-agent, catatan, atau menghapus akun.
@@ -32,3 +32,17 @@ Proxy opsional per akun, format `socks5://host:port` atau `http://host:port`. Us
 ## Build
 
 Push ke `main` memicu GitHub Actions (windows-latest) yang membangun installer NSIS dan mengunggahnya sebagai artifact `AtharMultiLogin-Installer`.
+
+## Pengaturan (v0.2.0)
+
+Tombol **Pengaturan** di sidebar bawah: tema (ikut sistem, terang, gelap), URL awal default untuk akun baru, perilaku saat aplikasi dibuka (mulai kosong atau buka kembali tab terakhir), folder unduhan pilihan sendiri, hapus cache dan hapus data sesi per akun, serta info versi dan folder data. Pengaturan tersimpan di `settings.json` di folder userData. Unduhan dari tab akun masuk ke folder unduhan yang dipilih, dengan notifikasi saat selesai.
+
+## Ekstensi Chrome (v0.2.0)
+
+Tombol **Ekstensi** di sidebar bawah. Tambah ekstensi dari folder unpacked (berisi `manifest.json`) atau file `.zip`/`.crx`, aktifkan atau nonaktifkan, dan hapus. Ekstensi aktif dimuat ke sesi semua akun saat tab dibuka, dan berkasnya disalin ke folder `extensions` di userData agar tetap ada walau sumbernya dipindah.
+
+Batasan jujur: aplikasi berbasis Electron, jadi tidak semua API Chrome didukung dan sebagian ekstensi mungkin tidak berjalan penuh. Pasang langsung dari Chrome Web Store belum didukung. Setelah mengaktifkan atau menonaktifkan ekstensi, muat ulang tab akun agar halaman yang sudah terbuka memakai status terbaru.
+
+## Perbaikan bug v0.2.0
+
+Dialog tambah/ubah akun sebelumnya tertutup view browsing native sehingga tidak bisa diisi dan halaman terasa terkunci. Sekarang view browsing disembunyikan selama dialog akun, Pengaturan, atau Ekstensi terbuka, lalu ditampilkan kembali setelah ditutup (termasuk lewat tombol Batal dan Escape).

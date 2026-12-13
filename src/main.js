@@ -1,12 +1,19 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, nativeTheme, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 let win = null;
 let accounts = [];
+let settings = { theme: 'system', defaultUrl: '', startup: 'empty', downloadDir: '', openTabs: [] };
+let extensions = []; // {id, name, version, path, enabled}
 const views = new Map(); // accountId -> WebContentsView
+const sessionsReady = new Set(); // partition yang sudah dipasangi handler unduhan
+const loadedExt = new Map(); // partition -> Map(extRecordId -> electronExtId)
 let activeId = null;
+const overlaySources = new Set(); // sumber overlay aktif: 'renderer' (dialog/halaman internal), 'dialog' (dialog file sistem)
+const overlayOpen = () => overlaySources.size > 0;
 let webBounds = { x: 260, y: 84, width: 900, height: 600 };
 
 const PLATFORM_URLS = {
@@ -17,7 +24,14 @@ const PLATFORM_URLS = {
   Lainnya: 'https://duckduckgo.com'
 };
 
-function storePath() { return path.join(app.getPath('userData'), 'accounts.json'); }
+function userFile(name) { return path.join(app.getPath('userData'), name); }
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+}
 
 function seed() {
   const mk = (name, platform) => ({ id: crypto.randomUUID(), name, platform, url: PLATFORM_URLS[platform], proxy: '', userAgent: '', note: '' });
@@ -25,23 +39,26 @@ function seed() {
     mk('Instagram2', 'Instagram'), mk('Facebook1', 'Facebook'), mk('Gmail1', 'Gmail')];
 }
 
-function loadAccounts() {
-  try {
-    const data = JSON.parse(fs.readFileSync(storePath(), 'utf8'));
-    if (Array.isArray(data) && data.length) { accounts = data; return; }
-  } catch { /* first run */ }
-  accounts = seed();
-  saveAccounts();
+function loadState() {
+  const savedAccounts = readJson(userFile('accounts.json'), null);
+  accounts = Array.isArray(savedAccounts) && savedAccounts.length ? savedAccounts : seed();
+  if (!savedAccounts) saveAccounts();
+  settings = { ...settings, ...readJson(userFile('settings.json'), {}) };
+  const savedExt = readJson(userFile('extensions.json'), []);
+  extensions = Array.isArray(savedExt) ? savedExt.filter(e => e && e.path && fs.existsSync(path.join(e.path, 'manifest.json'))) : [];
+  applyTheme();
 }
-
-function saveAccounts() {
-  fs.mkdirSync(path.dirname(storePath()), { recursive: true });
-  fs.writeFileSync(storePath(), JSON.stringify(accounts, null, 2));
+function saveAccounts() { writeJson(userFile('accounts.json'), accounts); }
+function saveSettings() { writeJson(userFile('settings.json'), settings); }
+function saveExtensions() { writeJson(userFile('extensions.json'), extensions); }
+function applyTheme() {
+  nativeTheme.themeSource = ['system', 'light', 'dark'].includes(settings.theme) ? settings.theme : 'system';
 }
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
+function toast(message) { send('app:toast', message); }
 
 function tabState(id) {
   const view = views.get(id);
@@ -49,34 +66,182 @@ function tabState(id) {
   const wc = view.webContents;
   const nav = wc.navigationHistory;
   return {
-    id,
-    url: wc.getURL(),
-    title: wc.getTitle(),
-    loading: wc.isLoading(),
-    canGoBack: nav ? nav.canGoBack() : wc.canGoBack(),
-    canGoForward: nav ? nav.canGoForward() : wc.canGoForward()
+    id, url: wc.getURL(), title: wc.getTitle(), loading: wc.isLoading(),
+    canGoBack: nav ? nav.canGoBack() : false,
+    canGoForward: nav ? nav.canGoForward() : false
   };
 }
 
 function layoutViews() {
   for (const [id, view] of views) {
-    const visible = id === activeId;
+    const visible = id === activeId && !overlayOpen();
     view.setVisible(visible);
     if (visible) view.setBounds(webBounds);
   }
 }
 
+function rememberOpenTabs() {
+  settings.openTabs = [...views.keys()];
+  saveSettings();
+}
+
 async function applyProxy(sess, proxy) {
   if (!proxy) { await sess.setProxy({ mode: 'system' }); return; }
-  // Terima "socks5://host:port", "http://host:port", atau "host:port".
   const rule = proxy.includes('://') ? proxy : `http://${proxy}`;
   await sess.setProxy({ proxyRules: rule });
 }
 
+// ---- Unduhan ----
+function uniquePath(dir, filename) {
+  const ext = path.extname(filename);
+  const base = path.basename(filename, ext);
+  let candidate = path.join(dir, filename);
+  for (let i = 1; fs.existsSync(candidate); i++) candidate = path.join(dir, `${base} (${i})${ext}`);
+  return candidate;
+}
+function setupDownloads(sess, partition) {
+  if (sessionsReady.has(partition)) return;
+  sessionsReady.add(partition);
+  sess.on('will-download', (_e, item) => {
+    const dir = settings.downloadDir || app.getPath('downloads');
+    try { fs.mkdirSync(dir, { recursive: true }); } catch { /* abaikan */ }
+    const target = uniquePath(dir, item.getFilename());
+    item.setSavePath(target);
+    item.once('done', (_ev, state) => {
+      const name = path.basename(target);
+      const message = state === 'completed' ? `Unduhan selesai: ${name}` : `Unduhan ${state}: ${name}`;
+      toast(message);
+      if (Notification.isSupported()) new Notification({ title: 'Athar Multi Login', body: message }).show();
+    });
+  });
+}
+
+// ---- Ekstensi Chrome ----
+function extApi(sess) { return sess.extensions || sess; }
+async function loadExtensionsInto(sess, partition) {
+  if (!loadedExt.has(partition)) loadedExt.set(partition, new Map());
+  const loaded = loadedExt.get(partition);
+  for (const ext of extensions) {
+    if (!ext.enabled || loaded.has(ext.id)) continue;
+    try {
+      const loadedExtObj = await extApi(sess).loadExtension(ext.path, { allowFileAccess: true });
+      loaded.set(ext.id, loadedExtObj.id);
+    } catch (err) {
+      toast(`Ekstensi ${ext.name} gagal dimuat: ${err.message}`);
+    }
+  }
+}
+async function unloadExtensionEverywhere(record) {
+  for (const [partition, loaded] of loadedExt) {
+    const electronId = loaded.get(record.id);
+    if (!electronId) continue;
+    try { await extApi(session.fromPartition(partition)).removeExtension(electronId); } catch { /* sudah lepas */ }
+    loaded.delete(record.id);
+  }
+}
+async function loadExtensionEverywhere(record) {
+  for (const accountId of views.keys()) {
+    const partition = `persist:account-${accountId}`;
+    await loadExtensionsInto(session.fromPartition(partition), partition);
+  }
+}
+
+function readManifest(dir) {
+  const manifestPath = path.join(dir, 'manifest.json');
+  if (!fs.existsSync(manifestPath)) throw new Error('manifest.json tidak ditemukan. Pilih folder ekstensi unpacked yang benar.');
+  let manifest;
+  try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
+  catch { throw new Error('manifest.json tidak valid (bukan JSON yang benar).'); }
+  let name = manifest.name || path.basename(dir);
+  const msgMatch = /^__MSG_(.+)__$/.exec(name);
+  if (msgMatch) {
+    const locales = [manifest.default_locale, 'en', 'id'].filter(Boolean);
+    for (const locale of locales) {
+      const messages = readJson(path.join(dir, '_locales', locale, 'messages.json'), null);
+      const entry = messages && (messages[msgMatch[1]] || messages[msgMatch[1].toLowerCase()]);
+      if (entry && entry.message) { name = entry.message; break; }
+    }
+    if (name.startsWith('__MSG_')) name = path.basename(dir);
+  }
+  return { name: String(name).slice(0, 80), version: String(manifest.version || '').slice(0, 30) };
+}
+
+// Ekstraktor zip minimal (store + deflate) untuk file .zip dan .crx.
+function extractZip(buffer, destDir) {
+  let eocd = -1;
+  for (let i = buffer.length - 22; i >= 0 && i >= buffer.length - 22 - 65536; i--) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('File bukan zip/crx yang valid.');
+  const count = buffer.readUInt16LE(eocd + 10);
+  let offset = buffer.readUInt32LE(eocd + 16);
+  fs.mkdirSync(destDir, { recursive: true });
+  const destRoot = path.resolve(destDir);
+  for (let n = 0; n < count; n++) {
+    if (buffer.readUInt32LE(offset) !== 0x02014b50) throw new Error('Struktur zip rusak.');
+    const method = buffer.readUInt16LE(offset + 10);
+    const compressedSize = buffer.readUInt32LE(offset + 20);
+    const nameLen = buffer.readUInt16LE(offset + 28);
+    const extraLen = buffer.readUInt16LE(offset + 30);
+    const commentLen = buffer.readUInt16LE(offset + 32);
+    const localOffset = buffer.readUInt32LE(offset + 42);
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLen);
+    offset += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith('/')) continue;
+    const target = path.resolve(destRoot, name);
+    if (!target.startsWith(destRoot + path.sep)) continue; // cegah path traversal
+    const localNameLen = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLen = buffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    const compressed = buffer.subarray(dataStart, dataStart + compressedSize);
+    let data;
+    if (method === 0) data = compressed;
+    else if (method === 8) data = zlib.inflateRawSync(compressed);
+    else throw new Error(`Metode kompresi zip ${method} tidak didukung.`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, data);
+  }
+}
+function zipPayload(buffer) {
+  if (buffer.length > 16 && buffer.toString('ascii', 0, 4) === 'Cr24') {
+    const version = buffer.readUInt32LE(4);
+    if (version === 3) return buffer.subarray(12 + buffer.readUInt32LE(8));
+    if (version === 2) return buffer.subarray(16 + buffer.readUInt32LE(8) + buffer.readUInt32LE(12));
+    throw new Error(`Format CRX versi ${version} tidak didukung.`);
+  }
+  return buffer;
+}
+function findManifestDir(dir) {
+  if (fs.existsSync(path.join(dir, 'manifest.json'))) return dir;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'manifest.json'))) {
+      return path.join(dir, entry.name);
+    }
+  }
+  return null;
+}
+function registerExtension(sourceDir) {
+  const manifestDir = findManifestDir(sourceDir);
+  if (!manifestDir) throw new Error('manifest.json tidak ditemukan di dalam paket ekstensi.');
+  const info = readManifest(manifestDir);
+  const id = crypto.randomUUID();
+  const dest = path.join(app.getPath('userData'), 'extensions', id);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.cpSync(manifestDir, dest, { recursive: true });
+  const record = { id, name: info.name, version: info.version, path: dest, enabled: true };
+  extensions.push(record);
+  saveExtensions();
+  return record;
+}
+
+// ---- Tab akun ----
 async function openTab(account) {
   if (views.has(account.id)) { activeId = account.id; layoutViews(); return tabState(account.id); }
-  const sess = session.fromPartition(`persist:account-${account.id}`);
+  const partition = `persist:account-${account.id}`;
+  const sess = session.fromPartition(partition);
+  setupDownloads(sess, partition);
   await applyProxy(sess, (account.proxy || '').trim());
+  await loadExtensionsInto(sess, partition);
   const view = new WebContentsView({
     webPreferences: { session: sess, contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -84,6 +249,7 @@ async function openTab(account) {
   win.contentView.addChildView(view);
   views.set(account.id, view);
   activeId = account.id;
+  rememberOpenTabs();
 
   const wc = view.webContents;
   const emit = () => send('tab:state', tabState(account.id));
@@ -94,7 +260,6 @@ async function openTab(account) {
   wc.on('did-stop-loading', emit);
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) {
-      // Popup login dibuka sebagai jendela anak dengan sesi akun yang sama.
       return { action: 'allow', overrideBrowserWindowOptions: { webPreferences: { session: sess, contextIsolation: true, nodeIntegration: false, sandbox: true } } };
     }
     shell.openExternal(url);
@@ -113,6 +278,7 @@ function closeTab(id) {
   view.webContents.close();
   views.delete(id);
   if (activeId === id) activeId = views.size ? [...views.keys()].pop() : null;
+  rememberOpenTabs();
   layoutViews();
 }
 
@@ -131,40 +297,39 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  loadAccounts();
+  loadState();
   createWindow();
   nativeTheme.on('updated', () => send('theme:system', nativeTheme.shouldUseDarkColors));
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
-// ---- IPC ----
+// ---- IPC akun dan tab ----
 ipcMain.handle('accounts:list', () => accounts);
 ipcMain.handle('accounts:add', (_e, data) => {
+  const platform = PLATFORM_URLS[data.platform] ? data.platform : 'Lainnya';
   const account = {
     id: crypto.randomUUID(),
     name: String(data.name || 'Akun baru').slice(0, 60),
-    platform: PLATFORM_URLS[data.platform] ? data.platform : 'Lainnya',
-    url: String(data.url || PLATFORM_URLS[data.platform] || '').slice(0, 500),
+    platform,
+    url: String(data.url || (platform === 'Lainnya' && settings.defaultUrl) || PLATFORM_URLS[platform]).slice(0, 500),
     proxy: String(data.proxy || '').slice(0, 200),
     userAgent: String(data.userAgent || '').slice(0, 300),
     note: String(data.note || '').slice(0, 300)
   };
   accounts.push(account); saveAccounts(); return account;
 });
-ipcMain.handle('accounts:update', async (_e, data) => {
+ipcMain.handle('accounts:update', (_e, data) => {
   const i = accounts.findIndex(a => a.id === data.id);
   if (i < 0) return null;
   accounts[i] = { ...accounts[i], ...data, id: accounts[i].id };
   saveAccounts();
-  // Proxy/UA baru berlaku saat tab dibuka ulang.
   return accounts[i];
 });
 ipcMain.handle('accounts:delete', async (_e, id) => {
   closeTab(id);
   accounts = accounts.filter(a => a.id !== id);
   saveAccounts();
-  // Hapus data sesi akun dari disk.
   const sess = session.fromPartition(`persist:account-${id}`);
   await sess.clearStorageData();
   await sess.clearCache();
@@ -172,8 +337,7 @@ ipcMain.handle('accounts:delete', async (_e, id) => {
 });
 ipcMain.handle('tab:open', async (_e, id) => {
   const account = accounts.find(a => a.id === id);
-  if (!account) return null;
-  return openTab(account);
+  return account ? openTab(account) : null;
 });
 ipcMain.handle('tab:close', (_e, id) => { closeTab(id); return activeId; });
 ipcMain.handle('tab:activate', (_e, id) => {
@@ -202,4 +366,101 @@ ipcMain.on('layout:bounds', (_e, bounds) => {
   };
   layoutViews();
 });
+// Perbaikan bug dialog tertutup view: renderer memberi tahu saat dialog atau
+// halaman internal terbuka, view browsing disembunyikan selama itu.
+ipcMain.on('view:overlay', (_e, open) => { if (open) overlaySources.add('renderer'); else overlaySources.delete('renderer'); layoutViews(); });
 ipcMain.handle('theme:system', () => nativeTheme.shouldUseDarkColors);
+
+// ---- IPC pengaturan ----
+ipcMain.handle('settings:get', () => ({ ...settings }));
+ipcMain.handle('settings:set', (_e, patch) => {
+  const allowed = {};
+  if (['system', 'light', 'dark'].includes(patch.theme)) allowed.theme = patch.theme;
+  if (typeof patch.defaultUrl === 'string') allowed.defaultUrl = patch.defaultUrl.slice(0, 500);
+  if (['empty', 'restore'].includes(patch.startup)) allowed.startup = patch.startup;
+  if (typeof patch.downloadDir === 'string') allowed.downloadDir = patch.downloadDir.slice(0, 500);
+  settings = { ...settings, ...allowed };
+  saveSettings();
+  applyTheme();
+  return { ...settings };
+});
+ipcMain.handle('settings:chooseDownloadDir', async () => {
+  overlaySources.add('dialog'); layoutViews();
+  try {
+    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], title: 'Pilih folder unduhan' });
+    if (result.canceled || !result.filePaths.length) return null;
+    settings.downloadDir = result.filePaths[0];
+    saveSettings();
+    return settings.downloadDir;
+  } finally { overlaySources.delete('dialog'); layoutViews(); }
+});
+ipcMain.handle('privacy:clearCache', async (_e, id) => {
+  await session.fromPartition(`persist:account-${id}`).clearCache();
+  return true;
+});
+ipcMain.handle('privacy:clearSession', async (_e, id) => {
+  closeTab(id);
+  const sess = session.fromPartition(`persist:account-${id}`);
+  await sess.clearStorageData();
+  await sess.clearCache();
+  return true;
+});
+ipcMain.handle('app:about', () => ({
+  name: 'Athar Multi Login',
+  version: app.getVersion(),
+  userData: app.getPath('userData'),
+  downloads: settings.downloadDir || app.getPath('downloads')
+}));
+
+// ---- IPC ekstensi ----
+ipcMain.handle('ext:list', () => extensions.map(({ id, name, version, enabled }) => ({ id, name, version, enabled })));
+ipcMain.handle('ext:addFolder', async () => {
+  overlaySources.add('dialog'); layoutViews();
+  try {
+    const result = await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Pilih folder ekstensi unpacked' });
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    const record = registerExtension(result.filePaths[0]);
+    await loadExtensionEverywhere(record);
+    return { ok: true, ext: { id: record.id, name: record.name, version: record.version, enabled: record.enabled } };
+  } catch (err) { return { ok: false, error: err.message }; }
+  finally { overlaySources.delete('dialog'); layoutViews(); }
+});
+ipcMain.handle('ext:addFile', async () => {
+  overlaySources.add('dialog'); layoutViews();
+  try {
+    const result = await dialog.showOpenDialog(win, {
+      properties: ['openFile'], title: 'Pilih file ekstensi .zip atau .crx',
+      filters: [{ name: 'Ekstensi Chrome', extensions: ['zip', 'crx'] }]
+    });
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    const tmp = path.join(app.getPath('userData'), 'extensions', `.tmp-${crypto.randomUUID()}`);
+    try {
+      extractZip(zipPayload(fs.readFileSync(result.filePaths[0])), tmp);
+      const record = registerExtension(tmp);
+      await loadExtensionEverywhere(record);
+      return { ok: true, ext: { id: record.id, name: record.name, version: record.version, enabled: record.enabled } };
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } catch (err) { return { ok: false, error: err.message }; }
+  finally { overlaySources.delete('dialog'); layoutViews(); }
+});
+ipcMain.handle('ext:toggle', async (_e, id, enabled) => {
+  const record = extensions.find(e => e.id === id);
+  if (!record) return false;
+  record.enabled = Boolean(enabled);
+  saveExtensions();
+  if (record.enabled) await loadExtensionEverywhere(record);
+  else await unloadExtensionEverywhere(record);
+  return true;
+});
+ipcMain.handle('ext:delete', async (_e, id) => {
+  const record = extensions.find(e => e.id === id);
+  if (!record) return false;
+  await unloadExtensionEverywhere(record);
+  extensions = extensions.filter(e => e.id !== id);
+  saveExtensions();
+  const extRoot = path.resolve(app.getPath('userData'), 'extensions');
+  if (path.resolve(record.path).startsWith(extRoot + path.sep)) {
+    fs.rmSync(record.path, { recursive: true, force: true });
+  }
+  return true;
+});

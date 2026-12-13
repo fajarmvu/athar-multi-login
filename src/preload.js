@@ -13,7 +13,20 @@ contextBridge.exposeInMainWorld('athar', {
   reload: () => ipcRenderer.invoke('nav:reload'),
   go: (url) => ipcRenderer.invoke('nav:go', url),
   setBounds: (bounds) => ipcRenderer.send('layout:bounds', bounds),
+  setOverlay: (open) => ipcRenderer.send('view:overlay', open),
   systemDark: () => ipcRenderer.invoke('theme:system'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  chooseDownloadDir: () => ipcRenderer.invoke('settings:chooseDownloadDir'),
+  clearCache: (id) => ipcRenderer.invoke('privacy:clearCache', id),
+  clearSession: (id) => ipcRenderer.invoke('privacy:clearSession', id),
+  about: () => ipcRenderer.invoke('app:about'),
+  listExtensions: () => ipcRenderer.invoke('ext:list'),
+  addExtensionFolder: () => ipcRenderer.invoke('ext:addFolder'),
+  addExtensionFile: () => ipcRenderer.invoke('ext:addFile'),
+  toggleExtension: (id, enabled) => ipcRenderer.invoke('ext:toggle', id, enabled),
+  deleteExtension: (id) => ipcRenderer.invoke('ext:delete', id),
   onTabState: (fn) => ipcRenderer.on('tab:state', (_e, state) => fn(state)),
-  onSystemTheme: (fn) => ipcRenderer.on('theme:system', (_e, dark) => fn(dark))
+  onSystemTheme: (fn) => ipcRenderer.on('theme:system', (_e, dark) => fn(dark)),
+  onToast: (fn) => ipcRenderer.on('app:toast', (_e, message) => fn(message))
 });
