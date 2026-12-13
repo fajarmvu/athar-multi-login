@@ -118,3 +118,50 @@ dialog label input, dialog label select { margin-top: 4px; font-weight: 400; }
   max-width: min(560px, 90vw); background: var(--text); color: var(--bg);
   border-radius: 6px; padding: 10px 16px; z-index: 50;
 }
+
+/* Tata letak rel ikon + sidebar daftar, tema gelap default */
+html[data-theme="dark"] {
+  --bg: #171717; --surface: #1e1e1e; --sidebar: #232323; --rail: #1b1b1b;
+  --border: #333333; --text: #f0f0f0; --muted: #9a9a9a;
+  --accent: #4cc2ff; --accent-text: #10222e; --hover: #2b2b2b; --active: #2e2e2e;
+}
+:root { --rail: #e4e4e4; }
+#rail {
+  width: 44px; flex: 0 0 44px; display: flex; flex-direction: column; align-items: center;
+  gap: 6px; padding: 10px 0; background: var(--rail); border-right: 1px solid var(--border);
+}
+#rail .mark { width: 28px; height: 28px; flex-basis: 28px; margin-bottom: 10px; font-size: 13px; }
+#rail .spacer { flex: 1; }
+.railBtn {
+  width: 32px; height: 32px; padding: 0; border: none; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 16px; position: relative;
+}
+.railBtn:hover { background: var(--hover); color: var(--text); }
+.railBtn.active { background: var(--active); color: var(--text); }
+.railBtn.active::before {
+  content: ""; position: absolute; left: -6px; top: 7px; bottom: 7px;
+  width: 3px; border-radius: 2px; background: var(--accent);
+}
+#sidebar { width: 272px; flex-basis: 272px; }
+.tools { display: flex; gap: 8px; align-items: center; }
+#search { flex: 1; border-radius: 999px; padding: 7px 14px; }
+button.round {
+  width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%;
+  font-size: 19px; line-height: 1; padding: 0;
+}
+#platformFilter { display: flex; gap: 4px; flex-wrap: wrap; padding: 0 12px 10px; }
+.chip {
+  border: none; background: transparent; color: var(--muted);
+  border-radius: 999px; padding: 3px 10px; font-size: 12px;
+}
+.chip:hover { background: var(--hover); color: var(--text); }
+.chip.active { background: var(--active); color: var(--text); font-weight: 600; }
+#accountList h3 { font-size: 11px; letter-spacing: .02em; }
+.account { padding: 8px; border-radius: 8px; align-items: flex-start; }
+.account .avatar { width: 34px; height: 34px; flex-basis: 34px; font-size: 13px; }
+.account.open .avatar { background: inherit; }
+.account .rowInfo { color: var(--accent); font-size: 11px; font-weight: 600; padding-top: 2px; white-space: nowrap; }
+.account .edit { padding-top: 0; }
+#panel { background: var(--bg); }
+#webArea { background: var(--bg); }
+.page { background: var(--bg); }

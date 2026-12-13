@@ -7,6 +7,8 @@ const openTabs = new Map(); // id -> state
 let activeId = null;
 let editingId = null;
 let internalPage = null; // null | 'settings' | 'extensions'
+let platformFilter = 'Semua';
+const AVATAR_COLORS = { Muse: '#7a5c3e', Facebook: '#3b5bdb', Threads: '#444444', Instagram: '#a03d63', X: '#222222', Custom: '#4a6b57' };
 
 // ---- Overlay: dialog dan halaman internal harus di atas view browsing ----
 // WebContentsView native selalu menutupi DOM, jadi selama dialog akun,
@@ -43,12 +45,26 @@ $('#themeBtn').addEventListener('click', async () => {
 // ---- Sidebar ----
 function initials(name) { return name.trim().slice(0, 2).toUpperCase() || '?'; }
 
+function renderFilter() {
+  const wrap = $('#platformFilter');
+  wrap.innerHTML = '';
+  for (const name of ['Semua', ...PLATFORMS]) {
+    const btn = document.createElement('button');
+    btn.textContent = name;
+    btn.className = 'chip' + (platformFilter === name ? ' active' : '');
+    btn.setAttribute('role', 'tab');
+    btn.addEventListener('click', () => { platformFilter = name; renderSidebar(); });
+    wrap.appendChild(btn);
+  }
+}
 function renderSidebar() {
+  renderFilter();
   const q = $('#search').value.trim().toLowerCase();
   const list = $('#accountList');
   list.innerHTML = '';
   for (const platform of PLATFORMS) {
     const group = accounts.filter(a => a.platform === platform &&
+      (platformFilter === 'Semua' || platformFilter === platform) &&
       (!q || a.name.toLowerCase().includes(q) || (a.note || '').toLowerCase().includes(q)));
     if (!group.length) continue;
     const h = document.createElement('h3');
@@ -59,12 +75,18 @@ function renderSidebar() {
       row.className = 'account' + (openTabs.has(a.id) ? ' open' : '');
       const status = openTabs.has(a.id) ? 'Sesi aktif' : 'Belum dibuka';
       const proxy = a.proxy ? `, proxy ${a.proxy.split('://')[0]}` : '';
+      row.dataset.platform = a.platform;
       row.innerHTML = `<span class="avatar"></span>
         <span class="meta"><span class="name"></span><span class="sub"></span></span>
+        <span class="rowInfo"></span>
         <button class="edit" title="Ubah akun" aria-label="Ubah akun">&#8942;</button>`;
-      row.querySelector('.avatar').textContent = initials(a.name);
+      const avatar = row.querySelector('.avatar');
+      avatar.textContent = initials(a.name);
+      avatar.style.background = AVATAR_COLORS[a.platform] || '#555555';
+      avatar.style.color = '#ffffff';
+      row.querySelector('.rowInfo').textContent = openTabs.has(a.id) ? 'Aktif' : '';
       row.querySelector('.name').textContent = a.name;
-      row.querySelector('.sub').textContent = status + proxy;
+      row.querySelector('.sub').textContent = `${a.platform}, ${status}${proxy}`;
       row.title = a.note || a.url;
       row.addEventListener('click', () => openAccount(a.id));
       row.querySelector('.edit').addEventListener('click', (e) => { e.stopPropagation(); showDialog(a); });
@@ -108,6 +130,9 @@ function renderTabs() {
 
 function showInternalPage(page) {
   internalPage = page;
+  $('#railAccounts').classList.toggle('active', !page);
+  $('#extensionsBtn').classList.toggle('active', page === 'extensions');
+  $('#settingsBtn').classList.toggle('active', page === 'settings');
   $('#settingsView').hidden = page !== 'settings';
   $('#extensionsView').hidden = page !== 'extensions';
   $('#webArea').hidden = Boolean(page);
@@ -232,6 +257,7 @@ async function renderSettings() {
   }
 }
 $('#settingsBtn').addEventListener('click', async () => { await renderSettings(); showInternalPage('settings'); });
+$('#railAccounts').addEventListener('click', () => showInternalPage(null));
 $('#setTheme').addEventListener('change', async (e) => {
   settings = await window.athar.setSettings({ theme: e.target.value });
   applyTheme();

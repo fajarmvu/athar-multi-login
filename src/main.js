@@ -6,7 +6,7 @@ const zlib = require('zlib');
 
 let win = null;
 let accounts = [];
-let settings = { theme: 'system', defaultUrl: '', startup: 'empty', downloadDir: '', openTabs: [] };
+let settings = { theme: 'dark', defaultUrl: '', startup: 'empty', downloadDir: '', openTabs: [] };
 let extensions = []; // {id, name, version, path, enabled}
 const views = new Map(); // accountId -> WebContentsView
 const sessionsReady = new Set(); // partition yang sudah dipasangi handler unduhan

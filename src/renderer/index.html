@@ -8,20 +8,24 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="rail" aria-label="Navigasi utama">
+  <span class="mark" title="Athar Multi Login">A</span>
+  <button id="railAccounts" class="railBtn active" title="Akun" aria-label="Akun">&#9776;</button>
+  <button id="extensionsBtn" class="railBtn" title="Ekstensi" aria-label="Ekstensi">&#10697;</button>
+  <button id="settingsBtn" class="railBtn" title="Pengaturan" aria-label="Pengaturan">&#9881;</button>
+  <span class="spacer"></span>
+  <button id="themeBtn" class="railBtn" title="Ganti tema terang/gelap" aria-label="Ganti tema">&#9684;</button>
+</nav>
 <aside id="sidebar">
   <header>
-    <div class="brand"><span class="mark">A</span><div><strong>Athar Multi Login</strong><small id="summary">Memuat akun</small></div></div>
-    <button id="themeBtn" class="ghost" title="Ganti tema terang/gelap">Tema</button>
+    <div class="brand"><div><strong>Athar Multi Login</strong><small id="summary">Memuat akun</small></div></div>
   </header>
   <div class="tools">
     <input id="search" type="search" placeholder="Cari akun" aria-label="Cari akun">
-    <button id="addBtn" class="primary">Tambah akun</button>
+    <button id="addBtn" class="primary round" title="Tambah akun" aria-label="Tambah akun">+</button>
   </div>
+  <div id="platformFilter" role="tablist" aria-label="Filter platform"></div>
   <nav id="accountList" aria-label="Daftar akun"></nav>
-  <div class="sideLinks">
-    <button id="extensionsBtn">Ekstensi</button>
-    <button id="settingsBtn">Pengaturan</button>
-  </div>
   <footer>Sesi tiap akun terpisah dan tersimpan di komputer ini.</footer>
 </aside>
 

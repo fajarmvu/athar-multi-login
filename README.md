@@ -46,3 +46,5 @@ Batasan jujur: aplikasi berbasis Electron, jadi tidak semua API Chrome didukung 
 ## Perbaikan bug v0.2.0
 
 Dialog tambah/ubah akun sebelumnya tertutup view browsing native sehingga tidak bisa diisi dan halaman terasa terkunci. Sekarang view browsing disembunyikan selama dialog akun, Pengaturan, atau Ekstensi terbuka, lalu ditampilkan kembali setelah ditutup (termasuk lewat tombol Batal dan Escape).
+
+Tampilan v0.2.0 memakai tema gelap sebagai default (tema terang tetap tersedia), rel ikon sempit di paling kiri untuk Akun, Ekstensi, Pengaturan, dan ganti tema, serta sidebar daftar akun dengan pencarian, tombol tambah, dan filter platform.
