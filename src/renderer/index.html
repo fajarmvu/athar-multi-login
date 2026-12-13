@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
 <title>Athar Multi Login</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -139,6 +139,11 @@
     <label>User-agent (opsional)<input name="userAgent" maxlength="300" placeholder="Kosongkan untuk bawaan"></label>
     <label>Catatan<input name="note" maxlength="300"></label>
     <p class="hint">Perubahan proxy dan user-agent berlaku setelah tab akun ditutup lalu dibuka lagi.</p>
+    <div id="avatarActions" class="row" hidden>
+      <button type="button" id="refreshAvatarBtn">Perbarui foto profil</button>
+      <button type="button" id="removeAvatarBtn">Hapus foto profil</button>
+    </div>
+    <p class="hint" id="avatarHint" hidden>Foto profil diambil otomatis dari halaman akun setelah berhasil login, lalu tampil menggantikan inisial di sidebar. Bila belum terdeteksi, buka tab akun, pastikan sudah login, lalu tekan Perbarui foto profil.</p>
     <div class="row">
       <button type="button" id="deleteBtn" class="danger" hidden>Hapus akun</button>
       <span class="spacer"></span>

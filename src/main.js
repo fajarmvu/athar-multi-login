@@ -62,6 +62,147 @@ function send(channel, payload) {
 }
 function toast(message) { send('app:toast', message); }
 
+// ---- Foto profil akun ----
+// Setelah login, avatar inisial di sidebar diganti foto profil akun.
+// Gambar diambil dari halaman yang sedang login memakai sesi akun itu
+// sendiri, disimpan lokal di userData/avatars, tidak dikirim ke mana pun.
+// Bila deteksi gagal, renderer tetap menampilkan avatar inisial.
+const avatarInFlight = new Set();
+const avatarLastTry = new Map();
+function avatarDir() { return path.join(app.getPath('userData'), 'avatars'); }
+function publicAccount(account) {
+  const { avatarFile, ...rest } = account;
+  let avatarDataUrl = null;
+  if (avatarFile && /^[a-zA-Z0-9-]+\.(png|jpg|webp|gif)$/.test(avatarFile)) {
+    try {
+      const file = path.join(avatarDir(), avatarFile);
+      const data = fs.readFileSync(file);
+      const mime = avatarFile.endsWith('.jpg') ? 'image/jpeg'
+        : avatarFile.endsWith('.webp') ? 'image/webp'
+        : avatarFile.endsWith('.gif') ? 'image/gif' : 'image/png';
+      avatarDataUrl = `data:${mime};base64,${data.toString('base64')}`;
+    } catch { /* file hilang, kembali ke inisial */ }
+  }
+  return { ...rest, hasAvatar: Boolean(avatarDataUrl), avatarDataUrl };
+}
+function publicAccounts() { return accounts.map(publicAccount); }
+function removeAvatarFile(account) {
+  if (!account || !account.avatarFile) return;
+  try { fs.rmSync(path.join(avatarDir(), path.basename(account.avatarFile)), { force: true }); } catch { /* abaikan */ }
+  account.avatarFile = null;
+  account.avatarUpdatedAt = null;
+}
+function avatarCandidateScript(platform) {
+  return `(() => {
+    const platform = ${JSON.stringify(platform)};
+    const bad = /(logo|sprite|emoji|icon[-_]?\\d|favicon|placeholder|default[-_]?avatar|blank)/i;
+    const good = /(profile|profil|avatar|foto profil|profile picture|profile photo|user[-_]?pic|account)/i;
+    const scored = [];
+    const seen = new Set();
+    const push = (url, score) => {
+      if (!url || seen.has(url)) return;
+      try { url = new URL(url, location.href).href; } catch { return; }
+      if (!/^https?:/i.test(url) || seen.has(url)) return;
+      seen.add(url);
+      scored.push({ url, score });
+    };
+    for (const img of document.querySelectorAll('img')) {
+      const url = img.currentSrc || img.src || '';
+      if (!url || url.startsWith('data:')) continue;
+      const rect = img.getBoundingClientRect();
+      const w = rect.width, h = rect.height;
+      if (w < 18 || h < 18 || w > 420 || h > 420) continue;
+      const ratio = w / h;
+      if (ratio < 0.55 || ratio > 1.8) continue;
+      const label = [img.alt || '', img.className || '', img.id || '',
+        img.getAttribute('aria-label') || '', img.title || ''].join(' ');
+      const parent = img.closest('a,button,[role="button"],header,nav');
+      const parentLabel = parent ? [parent.getAttribute('aria-label') || '', parent.title || '',
+        parent.getAttribute('href') || ''].join(' ') : '';
+      let score = 0;
+      if (good.test(label)) score += 50;
+      if (good.test(parentLabel)) score += 30;
+      if (/(profile|avatar|scontent|pbs\\.twimg|profile_images|fbcdn|cdninstagram)/i.test(url)) score += 25;
+      if (rect.top < 260) score += 12;
+      if (rect.left < 380) score += 10;
+      if (w >= 28 && w <= 180) score += 10;
+      if (ratio > 0.8 && ratio < 1.25) score += 10;
+      if (img.closest('header,nav,[role="banner"],[role="navigation"]')) score += 14;
+      if (platform === 'Instagram' || platform === 'Threads') {
+        if (/profile picture|foto profil/i.test(label)) score += 40;
+        if (parent && /\\/(accounts|direct|explore|reels)\\b/.test(parentLabel)) score -= 25;
+      }
+      if (platform === 'Facebook' && /(profile|profil)/i.test(label)) score += 35;
+      if (platform === 'X' && /(profile_images|avatar)/i.test(url)) score += 35;
+      if (platform === 'Muse' && /(avatar|account|profile)/i.test(label + parentLabel)) score += 35;
+      if (bad.test(label) || bad.test(url)) score -= 60;
+      push(url, score);
+    }
+    // Fallback terakhir, terutama untuk Custom: og:image lalu favicon besar.
+    const og = document.querySelector('meta[property="og:image"]');
+    if (og) push(og.content, platform === 'Custom' ? 22 : 4);
+    const icons = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')]
+      .sort((a, b) => (parseInt(b.sizes?.[0]) || 0) - (parseInt(a.sizes?.[0]) || 0));
+    if (icons.length) push(icons[0].href, platform === 'Custom' ? 18 : 2);
+    scored.sort((a, b) => b.score - a.score);
+    return scored.length ? scored[0] : null;
+  })()`;
+}
+function imageExt(buffer, contentType) {
+  if (buffer.length > 8 && buffer[0] === 0x89 && buffer[1] === 0x50) return 'png';
+  if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8) return 'jpg';
+  if (buffer.length > 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  if (buffer.length > 6 && buffer.toString('ascii', 0, 3) === 'GIF') return 'gif';
+  if (/image\/png/.test(contentType || '')) return 'png';
+  if (/image\/jpe?g/.test(contentType || '')) return 'jpg';
+  if (/image\/webp/.test(contentType || '')) return 'webp';
+  return null;
+}
+async function captureAvatar(account, force = false) {
+  const view = views.get(account.id);
+  if (!view || view.webContents.isDestroyed()) return { ok: false, error: 'Buka tab akun dulu, login, lalu perbarui foto profil.' };
+  const now = Date.now();
+  const fresh = account.avatarFile && account.avatarUpdatedAt && (now - account.avatarUpdatedAt < 24 * 60 * 60 * 1000);
+  if (!force && fresh) return { ok: true, skipped: true };
+  if (!force && now - (avatarLastTry.get(account.id) || 0) < 30000) return { ok: false, skipped: true };
+  if (avatarInFlight.has(account.id)) return { ok: false, skipped: true };
+  avatarInFlight.add(account.id);
+  avatarLastTry.set(account.id, now);
+  try {
+    const wc = view.webContents;
+    const candidate = await wc.executeJavaScript(avatarCandidateScript(account.platform), true);
+    const threshold = account.platform === 'Custom' ? 15 : 45;
+    if (!candidate || candidate.score < threshold) {
+      return { ok: false, error: 'Foto profil belum terdeteksi. Pastikan sudah login, lalu coba lagi.' };
+    }
+    const sess = session.fromPartition(`persist:account-${account.id}`);
+    const response = await sess.fetch(candidate.url);
+    if (!response.ok) return { ok: false, error: `Unduh foto profil gagal (${response.status}).` };
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (!buffer.length || buffer.length > 2 * 1024 * 1024) return { ok: false, error: 'Ukuran foto profil tidak wajar.' };
+    const ext = imageExt(buffer, response.headers.get('content-type'));
+    if (!ext) return { ok: false, error: 'File foto profil bukan gambar yang didukung.' };
+    fs.mkdirSync(avatarDir(), { recursive: true });
+    const filename = `${account.id}.${ext}`;
+    for (const old of ['png', 'jpg', 'webp', 'gif']) {
+      if (old !== ext) fs.rmSync(path.join(avatarDir(), `${account.id}.${old}`), { force: true });
+    }
+    fs.writeFileSync(path.join(avatarDir(), filename), buffer);
+    account.avatarFile = filename;
+    account.avatarUpdatedAt = now;
+    saveAccounts();
+    send('accounts:changed', publicAccounts());
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: `Foto profil gagal diambil: ${err.message}` };
+  } finally {
+    avatarInFlight.delete(account.id);
+  }
+}
+function scheduleAvatarCapture(account, delay = 2500) {
+  setTimeout(() => { captureAvatar(account).catch(() => { /* fallback inisial */ }); }, delay);
+}
+
 // ---- Auto update (GitHub Releases, hanya di build terpasang) ----
 // Di mode pengembangan updater tidak dijalankan agar tidak error dan tidak
 // mengganggu. Pemeriksaan otomatis saat aplikasi dibuka gagal diam-diam
@@ -313,7 +454,8 @@ async function openTab(account) {
   const wc = view.webContents;
   const emit = () => send('tab:state', tabState(account.id));
   wc.on('did-navigate', emit);
-  wc.on('did-navigate-in-page', emit);
+  wc.on('did-finish-load', () => scheduleAvatarCapture(account));
+  wc.on('did-navigate-in-page', () => { emit(); scheduleAvatarCapture(account, 3000); });
   wc.on('page-title-updated', emit);
   wc.on('did-start-loading', emit);
   wc.on('did-stop-loading', emit);
@@ -368,7 +510,7 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
 // ---- IPC akun dan tab ----
-ipcMain.handle('accounts:list', () => accounts);
+ipcMain.handle('accounts:list', () => publicAccounts());
 ipcMain.handle('accounts:add', (_e, data) => {
   const platform = PLATFORM_URLS.hasOwnProperty(data.platform) ? data.platform : 'Custom';
   const account = {
@@ -380,22 +522,39 @@ ipcMain.handle('accounts:add', (_e, data) => {
     userAgent: String(data.userAgent || '').slice(0, 300),
     note: String(data.note || '').slice(0, 300)
   };
-  accounts.push(account); saveAccounts(); return account;
+  accounts.push(account); saveAccounts(); return publicAccount(account);
 });
 ipcMain.handle('accounts:update', (_e, data) => {
   const i = accounts.findIndex(a => a.id === data.id);
   if (i < 0) return null;
-  accounts[i] = { ...accounts[i], ...data, id: accounts[i].id };
+  const { avatarFile, avatarDataUrl, hasAvatar, avatarUpdatedAt, ...safe } = data;
+  accounts[i] = { ...accounts[i], ...safe, id: accounts[i].id };
   saveAccounts();
-  return accounts[i];
+  return publicAccount(accounts[i]);
 });
 ipcMain.handle('accounts:delete', async (_e, id) => {
   closeTab(id);
+  removeAvatarFile(accounts.find(a => a.id === id));
   accounts = accounts.filter(a => a.id !== id);
   saveAccounts();
   const sess = session.fromPartition(`persist:account-${id}`);
   await sess.clearStorageData();
   await sess.clearCache();
+  return true;
+});
+ipcMain.handle('avatar:refresh', async (_e, id) => {
+  const account = accounts.find(a => a.id === id);
+  if (!account) return { ok: false, error: 'Akun tidak ditemukan.' };
+  const result = await captureAvatar(account, true);
+  if (result.ok) toast(`Foto profil ${account.name} diperbarui.`);
+  return result;
+});
+ipcMain.handle('avatar:remove', (_e, id) => {
+  const account = accounts.find(a => a.id === id);
+  if (!account) return false;
+  removeAvatarFile(account);
+  saveAccounts();
+  send('accounts:changed', publicAccounts());
   return true;
 });
 ipcMain.handle('tab:open', async (_e, id) => {
@@ -463,6 +622,9 @@ ipcMain.handle('privacy:clearCache', async (_e, id) => {
 });
 ipcMain.handle('privacy:clearSession', async (_e, id) => {
   closeTab(id);
+  removeAvatarFile(accounts.find(a => a.id === id));
+  saveAccounts();
+  send('accounts:changed', publicAccounts());
   const sess = session.fromPartition(`persist:account-${id}`);
   await sess.clearStorageData();
   await sess.clearCache();

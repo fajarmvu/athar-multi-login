@@ -45,6 +45,23 @@ $('#themeBtn').addEventListener('click', async () => {
 
 // ---- Sidebar ----
 function initials(name) { return name.trim().slice(0, 2).toUpperCase() || '?'; }
+function paintAvatar(el, account) {
+  el.innerHTML = '';
+  el.style.background = AVATAR_COLORS[account.platform] || '#555555';
+  el.style.color = '#ffffff';
+  if (account.avatarDataUrl) {
+    const img = document.createElement('img');
+    img.src = account.avatarDataUrl;
+    img.alt = '';
+    img.className = 'avatarPhoto';
+    el.appendChild(img);
+    el.classList.add('hasPhoto');
+  } else {
+    el.classList.remove('hasPhoto');
+    el.textContent = initials(account.name);
+  }
+}
+window.athar.onAccountsChanged((list) => { accounts = list; renderTabs(); });
 
 function renderFilter() {
   const wrap = $('#platformFilter');
@@ -91,10 +108,8 @@ function renderSidebar() {
         <span class="rowInfo"></span>
         <button class="edit" title="Ubah akun" aria-label="Ubah akun">&#8942;</button>`;
       const avatar = row.querySelector('.avatar');
-      avatar.textContent = initials(a.name);
-      avatar.style.background = AVATAR_COLORS[a.platform] || '#555555';
+      paintAvatar(avatar, a);
       avatar.style.borderRadius = BLOB_RADII[a.platform] || '42% 58% 55% 45% / 48% 42% 58% 52%';
-      avatar.style.color = '#ffffff';
       row.querySelector('.rowInfo').textContent = openTabs.has(a.id) ? 'Aktif' : '';
       row.querySelector('.name').textContent = a.name;
       row.querySelector('.sub').textContent = `${a.platform}, ${status}${proxy}`;
@@ -121,8 +136,7 @@ function renderTabs() {
     tab.setAttribute('role', 'tab');
     tab.innerHTML = '<span class="tabAvatar"></span><span class="label"></span><button class="close" title="Tutup tab" aria-label="Tutup tab">&times;</button>';
     const tabAvatar = tab.querySelector('.tabAvatar');
-    tabAvatar.textContent = initials(account.name);
-    tabAvatar.style.background = AVATAR_COLORS[account.platform] || '#555555';
+    paintAvatar(tabAvatar, account);
     tab.querySelector('.label').textContent = account.name + (state.loading ? ' ...' : '');
     tab.addEventListener('click', () => activate(id));
     tab.querySelector('.close').addEventListener('click', (e) => { e.stopPropagation(); closeAccount(id); });
@@ -207,6 +221,9 @@ function showDialog(account) {
   editingId = account ? account.id : null;
   $('#dialogTitle').textContent = account ? `Ubah akun ${account.name}` : 'Tambah akun';
   $('#deleteBtn').hidden = !account;
+  $('#avatarActions').hidden = !account;
+  $('#avatarHint').hidden = !account;
+  $('#removeAvatarBtn').disabled = !account || !account.hasAvatar;
   const f = $('#accountForm');
   f.name.value = account ? account.name : '';
   f.platform.value = account ? account.platform : 'Muse';
@@ -227,6 +244,31 @@ $('#accountForm').platform.addEventListener('change', (e) => {
   if (e.target.value === 'Custom') f.url.focus();
 });
 $('#cancelBtn').addEventListener('click', () => dialog.close());
+$('#refreshAvatarBtn').addEventListener('click', async () => {
+  if (!editingId) return;
+  const btn = $('#refreshAvatarBtn');
+  btn.disabled = true;
+  btn.textContent = 'Mengambil foto...';
+  try {
+    const result = await window.athar.refreshAvatar(editingId);
+    accounts = await window.athar.listAccounts();
+    renderTabs();
+    const account = accounts.find(a => a.id === editingId);
+    $('#removeAvatarBtn').disabled = !account || !account.hasAvatar;
+    if (!result.ok) toast(result.error || 'Foto profil belum terdeteksi.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Perbarui foto profil';
+  }
+});
+$('#removeAvatarBtn').addEventListener('click', async () => {
+  if (!editingId) return;
+  await window.athar.removeAvatar(editingId);
+  accounts = await window.athar.listAccounts();
+  renderTabs();
+  $('#removeAvatarBtn').disabled = true;
+  toast('Foto profil dihapus, kembali ke inisial.');
+});
 $('#deleteBtn').addEventListener('click', async () => {
   if (!editingId) return;
   const account = accounts.find(a => a.id === editingId);

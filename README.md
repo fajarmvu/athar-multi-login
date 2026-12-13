@@ -4,7 +4,7 @@ Aplikasi Windows untuk mengelola banyak akun login (Muse, Facebook, Threads, Ins
 
 ## Cara pakai
 
-1. Pasang `AtharMultiLogin-Setup-0.3.0.exe`, lalu buka aplikasinya.
+1. Pasang `AtharMultiLogin-Setup-0.5.0.exe`, lalu buka aplikasinya.
 2. Aplikasi mulai kosong tanpa akun bawaan. Klik **Tambah akun**, pilih platform (Muse, Facebook, Threads, Instagram, X, atau Custom dengan URL bebas), lalu klik nama akun di sidebar untuk membukanya sebagai tab dan login seperti biasa.
 3. Klik akun lain untuk membuka tab berikutnya. Pindah akun cukup klik tab atau nama akun di sidebar.
 4. Tombol **Tambah akun** untuk akun baru. Tombol titik tiga di baris akun untuk mengubah nama, URL awal, proxy, user-agent, catatan, atau menghapus akun.
@@ -63,3 +63,11 @@ Tampilan v0.2.0 memakai tema gelap sebagai default (tema terang tetap tersedia),
 ## Poles tampilan v0.4.0
 
 Token desain dirapikan memakai katalog NeedMCP. Style yang dipilih adalah Doze karena tangga permukaan gelapnya paling dekat dengan tampilan sekarang: canvas #151515, latar #1a1c1e, permukaan #2a2c2e, hover #35383b, aktif #3b3d40, radius 8/12/16, dan skala spacing kelipatan 4. Aksen oranye dipertahankan, digelapkan ke #c94f26 agar teks putih di atasnya mencapai kontras 4,5:1. Arah tampilan tidak berubah: gelap, rel ikon sempit, sidebar panel membulat, pencarian pill, tab pill, aksen oranye hemat.
+
+## Foto profil akun (v0.5.0)
+
+Setelah berhasil login di tab akun, aplikasi mencoba mengambil foto profil dari halaman platform yang sedang terbuka memakai sesi akun itu sendiri. Foto disimpan lokal di folder `avatars` di userData dan tampil menggantikan avatar inisial di sidebar dan tab. Gambar tidak dikirim ke mana pun.
+
+Di dialog ubah akun ada tombol **Perbarui foto profil** untuk mengambil ulang secara manual dan **Hapus foto profil** untuk kembali ke inisial. Menghapus akun atau menghapus data sesi ikut menghapus foto profilnya.
+
+Batasan jujur: deteksi foto bergantung pada struktur halaman platform dan bisa gagal bila platform mengubah tampilan, login belum selesai, atau foto tidak ditemukan di halaman yang terbuka. Bila gagal, avatar inisial tetap dipakai seperti sebelumnya.

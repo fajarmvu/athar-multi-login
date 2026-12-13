@@ -284,3 +284,11 @@ dialog { border-radius: var(--radius-lg); padding: var(--space-6); }
 .page::-webkit-scrollbar-thumb { border-color: var(--bg); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* v0.5.0: foto profil akun, filter muat, kontras label Aktif tema terang */
+.avatar, .tabAvatar { overflow: hidden; }
+.avatarPhoto { width: 100%; height: 100%; object-fit: cover; display: block; }
+#platformFilter { flex-wrap: wrap; overflow-x: visible; row-gap: 2px; padding-bottom: 4px; }
+.account .rowInfo { color: #a83d18; }
+html[data-theme="dark"] .account .rowInfo { color: #f08a5d; }
+#avatarActions { margin-top: 10px; }
