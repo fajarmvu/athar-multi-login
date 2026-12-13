@@ -165,3 +165,62 @@ button.round {
 #panel { background: var(--bg); }
 #webArea { background: var(--bg); }
 .page { background: var(--bg); }
+
+/* Adaptasi rasa visual referensi Bos: title bar menyatu, sidebar panel inset,
+   tab pill, aksen oranye hemat. Layout saja, bukan aset pihak lain. */
+html[data-theme="dark"] { --accent: #f0643c; --accent-text: #ffffff; }
+body { flex-direction: column; }
+#titlebar {
+  height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 8px;
+  padding: 0 150px 0 10px; background: var(--bg); color: var(--text);
+  -webkit-app-region: drag; user-select: none; font-size: 12px;
+}
+#titlebar .mark { width: 18px; height: 18px; flex-basis: 18px; font-size: 11px; border-radius: 5px; }
+#shell { flex: 1; display: flex; min-height: 0; }
+#rail { border-right: none; background: var(--bg); }
+#sidebar {
+  margin: 6px 0 10px 2px; border: 1px solid var(--border); border-radius: 16px;
+  overflow: hidden;
+}
+.searchPill {
+  flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px 0 12px;
+}
+.searchPill .searchIcon { color: var(--muted); font-size: 11px; }
+.searchPill input { border: none; background: transparent; padding: 7px 0; min-width: 0; }
+.searchPill input:focus { outline: none; }
+.searchPill:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+#filterToggle { border: none; background: transparent; color: var(--muted); padding: 4px 6px; font-size: 10px; }
+button.round { background: var(--text); border-color: var(--text); color: var(--bg); }
+button.round:hover { opacity: .85; background: var(--text); }
+#platformFilter { flex-wrap: nowrap; overflow-x: auto; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+#platformFilter[hidden] { display: none; }
+.chip { border-radius: 0; padding: 5px 8px; border-bottom: 2px solid transparent; white-space: nowrap; }
+.chip.active { background: transparent; border-bottom-color: var(--text); }
+#accountList h3 { display: flex; align-items: center; gap: 7px; }
+.groupBadge {
+  background: #e86a2c; color: #ffffff; font-size: 10px; font-weight: 700;
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+  display: inline-grid; place-items: center;
+}
+.account.selected { background: var(--active); border-color: transparent; }
+.account .avatar { border-radius: 45% 55% 60% 40% / 50% 45% 55% 50%; }
+#tabStrip { align-items: center; padding-top: 10px; }
+.tab {
+  border: none; border-radius: 999px; background: var(--sidebar);
+  padding: 5px 8px 5px 6px; max-width: 240px;
+}
+.tab.active { background: var(--active); }
+.tabAvatar {
+  width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center;
+  border-radius: 45% 55% 60% 40% / 50% 45% 55% 50%;
+  color: #ffffff; font-size: 9px; font-weight: 700;
+}
+.tab .label { overflow: hidden; text-overflow: ellipsis; }
+.newTab {
+  width: 28px; height: 28px; flex: 0 0 28px; border-radius: 50%;
+  border: none; background: transparent; color: var(--muted); font-size: 17px; padding: 0;
+}
+.newTab:hover { background: var(--hover); color: var(--text); }
+#toolbar { border-top: none; background: var(--bg); }
+.extRow { background: var(--sidebar); border-radius: 12px; }

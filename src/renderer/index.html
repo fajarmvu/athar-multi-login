@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header id="titlebar"><span class="mark">A</span><strong>Athar Multi Login</strong></header>
+<div id="shell">
 <nav id="rail" aria-label="Navigasi utama">
   <span class="mark" title="Athar Multi Login">A</span>
   <button id="railAccounts" class="railBtn active" title="Akun" aria-label="Akun">&#9776;</button>
@@ -21,7 +23,7 @@
     <div class="brand"><div><strong>Athar Multi Login</strong><small id="summary">Memuat akun</small></div></div>
   </header>
   <div class="tools">
-    <input id="search" type="search" placeholder="Cari akun" aria-label="Cari akun">
+    <span class="searchPill"><span class="searchIcon" aria-hidden="true">&#128269;</span><input id="search" type="search" placeholder="Cari akun" aria-label="Cari akun"><button id="filterToggle" type="button" title="Tampilkan atau sembunyikan filter platform" aria-label="Filter platform">&#9660;</button></span>
     <button id="addBtn" class="primary round" title="Tambah akun" aria-label="Tambah akun">+</button>
   </div>
   <div id="platformFilter" role="tablist" aria-label="Filter platform"></div>
@@ -127,6 +129,7 @@
   </form>
 </dialog>
 
+</div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="renderer.js"></script>

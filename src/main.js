@@ -51,6 +51,10 @@ function saveSettings() { writeJson(userFile('settings.json'), settings); }
 function saveExtensions() { writeJson(userFile('extensions.json'), extensions); }
 function applyTheme() {
   nativeTheme.themeSource = ['system', 'light', 'dark'].includes(settings.theme) ? settings.theme : 'system';
+  if (win && !win.isDestroyed() && win.setTitleBarOverlay) {
+    const dark = nativeTheme.shouldUseDarkColors;
+    try { win.setTitleBarOverlay({ color: dark ? '#171717' : '#f3f3f3', symbolColor: dark ? '#f0f0f0' : '#1b1b1b', height: 36 }); } catch { /* platform tanpa overlay */ }
+  }
 }
 
 function send(channel, payload) {
@@ -285,11 +289,14 @@ function createWindow() {
     width: 1280, height: 820, minWidth: 900, minHeight: 560,
     title: 'Athar Multi Login',
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#171717', symbolColor: '#f0f0f0', height: 36 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true
     }
   });
+  applyTheme();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.on('closed', () => { win = null; });
 }

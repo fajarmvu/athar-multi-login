@@ -8,6 +8,7 @@ let activeId = null;
 let editingId = null;
 let internalPage = null; // null | 'settings' | 'extensions'
 let platformFilter = 'Semua';
+const BLOB_RADII = { Muse: '45% 55% 60% 40% / 50% 45% 55% 50%', Facebook: '55% 45% 42% 58% / 45% 55% 45% 55%', Threads: '48% 52% 58% 42% / 55% 48% 52% 45%', Instagram: '58% 42% 45% 55% / 42% 58% 42% 58%', X: '42% 58% 50% 50% / 58% 42% 58% 42%', Custom: '50% 50% 42% 58% / 45% 55% 45% 55%' };
 const AVATAR_COLORS = { Muse: '#7a5c3e', Facebook: '#3b5bdb', Threads: '#444444', Instagram: '#a03d63', X: '#222222', Custom: '#4a6b57' };
 
 // ---- Overlay: dialog dan halaman internal harus di atas view browsing ----
@@ -68,11 +69,20 @@ function renderSidebar() {
       (!q || a.name.toLowerCase().includes(q) || (a.note || '').toLowerCase().includes(q)));
     if (!group.length) continue;
     const h = document.createElement('h3');
-    h.textContent = `${platform} (${group.length})`;
+    const activeInGroup = group.filter(a => openTabs.has(a.id)).length;
+    h.innerHTML = '<span></span>';
+    h.querySelector('span').textContent = platform;
+    if (activeInGroup) {
+      const badge = document.createElement('span');
+      badge.className = 'groupBadge';
+      badge.textContent = activeInGroup;
+      badge.title = `${activeInGroup} sesi aktif`;
+      h.appendChild(badge);
+    }
     list.appendChild(h);
     for (const a of group) {
       const row = document.createElement('div');
-      row.className = 'account' + (openTabs.has(a.id) ? ' open' : '');
+      row.className = 'account' + (openTabs.has(a.id) ? ' open' : '') + (a.id === activeId && !internalPage ? ' selected' : '');
       const status = openTabs.has(a.id) ? 'Sesi aktif' : 'Belum dibuka';
       const proxy = a.proxy ? `, proxy ${a.proxy.split('://')[0]}` : '';
       row.dataset.platform = a.platform;
@@ -83,6 +93,7 @@ function renderSidebar() {
       const avatar = row.querySelector('.avatar');
       avatar.textContent = initials(a.name);
       avatar.style.background = AVATAR_COLORS[a.platform] || '#555555';
+      avatar.style.borderRadius = BLOB_RADII[a.platform] || '42% 58% 55% 45% / 48% 42% 58% 52%';
       avatar.style.color = '#ffffff';
       row.querySelector('.rowInfo').textContent = openTabs.has(a.id) ? 'Aktif' : '';
       row.querySelector('.name').textContent = a.name;
@@ -108,12 +119,22 @@ function renderTabs() {
     const tab = document.createElement('div');
     tab.className = 'tab' + (id === activeId && !internalPage ? ' active' : '');
     tab.setAttribute('role', 'tab');
-    tab.innerHTML = '<span class="label"></span><button class="close" title="Tutup tab" aria-label="Tutup tab">&times;</button>';
+    tab.innerHTML = '<span class="tabAvatar"></span><span class="label"></span><button class="close" title="Tutup tab" aria-label="Tutup tab">&times;</button>';
+    const tabAvatar = tab.querySelector('.tabAvatar');
+    tabAvatar.textContent = initials(account.name);
+    tabAvatar.style.background = AVATAR_COLORS[account.platform] || '#555555';
     tab.querySelector('.label').textContent = account.name + (state.loading ? ' ...' : '');
     tab.addEventListener('click', () => activate(id));
     tab.querySelector('.close').addEventListener('click', (e) => { e.stopPropagation(); closeAccount(id); });
     strip.appendChild(tab);
   }
+  const newTabBtn = document.createElement('button');
+  newTabBtn.className = 'newTab';
+  newTabBtn.textContent = '+';
+  newTabBtn.title = 'Tambah akun baru';
+  newTabBtn.setAttribute('aria-label', 'Tambah akun baru');
+  newTabBtn.addEventListener('click', () => showDialog(null));
+  strip.appendChild(newTabBtn);
   $('#empty').style.display = openTabs.size ? 'none' : 'block';
   const state = openTabs.get(activeId);
   $('#backBtn').disabled = !state || !state.canGoBack;
@@ -166,6 +187,10 @@ $('#address').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') window.athar.go(e.target.value);
 });
 $('#search').addEventListener('input', renderSidebar);
+$('#filterToggle').addEventListener('click', () => {
+  const el = $('#platformFilter');
+  el.hidden = !el.hidden;
+});
 
 // Area web: laporkan posisi ke proses utama agar view akun menempel tepat.
 function reportBounds() {
