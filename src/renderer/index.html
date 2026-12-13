@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>Athar Multi Login</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="sidebar">
+  <header>
+    <div class="brand"><span class="mark">A</span><div><strong>Athar Multi Login</strong><small id="summary">Memuat akun</small></div></div>
+    <button id="themeBtn" class="ghost" title="Ganti tema terang/gelap">Tema</button>
+  </header>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Cari akun" aria-label="Cari akun">
+    <button id="addBtn" class="primary">Tambah akun</button>
+  </div>
+  <nav id="accountList" aria-label="Daftar akun"></nav>
+  <footer>Sesi tiap akun terpisah dan tersimpan di komputer ini.</footer>
+</aside>
+
+<main id="panel">
+  <div id="tabStrip" role="tablist" aria-label="Akun terbuka"></div>
+  <div id="toolbar">
+    <button id="backBtn" title="Kembali" aria-label="Kembali">&#8592;</button>
+    <button id="fwdBtn" title="Maju" aria-label="Maju">&#8594;</button>
+    <button id="reloadBtn" title="Muat ulang" aria-label="Muat ulang">&#8635;</button>
+    <input id="address" type="text" placeholder="Ketik alamat atau kata kunci, lalu Enter" aria-label="Alamat">
+    <span id="sessionInfo"></span>
+  </div>
+  <section id="webArea">
+    <div id="empty">
+      <h1>Belum ada akun dibuka</h1>
+      <p>Pilih akun di sidebar kiri. Akun yang dibuka tampil sebagai tab di sini, sidebar tetap di tempatnya.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="accountDialog">
+  <form id="accountForm" method="dialog">
+    <h2 id="dialogTitle">Tambah akun</h2>
+    <label>Nama akun<input name="name" required maxlength="60" placeholder="Contoh: Muse3"></label>
+    <label>Platform
+      <select name="platform">
+        <option>Muse</option><option>Instagram</option><option>Facebook</option>
+        <option>Gmail</option><option>Lainnya</option>
+      </select>
+    </label>
+    <label>URL awal<input name="url" maxlength="500" placeholder="Kosongkan untuk bawaan platform"></label>
+    <label>Proxy (opsional)<input name="proxy" maxlength="200" placeholder="socks5://127.0.0.1:1080"></label>
+    <label>User-agent (opsional)<input name="userAgent" maxlength="300" placeholder="Kosongkan untuk bawaan"></label>
+    <label>Catatan<input name="note" maxlength="300"></label>
+    <p class="hint">Perubahan proxy dan user-agent berlaku setelah tab akun ditutup lalu dibuka lagi.</p>
+    <div class="row">
+      <button type="button" id="deleteBtn" class="danger" hidden>Hapus akun</button>
+      <span class="spacer"></span>
+      <button type="button" id="cancelBtn">Batal</button>
+      <button type="submit" class="primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# Athar Multi Login
+
+Aplikasi Windows untuk mengelola banyak akun login (Muse, Instagram, Facebook, Gmail, dan lainnya) dalam satu beranda. Sidebar akun terkunci di kiri, akun yang dibuka tampil sebagai tab di panel kanan.
+
+## Cara pakai
+
+1. Pasang `AtharMultiLogin-Setup-0.1.0.exe`, lalu buka aplikasinya.
+2. Klik akun di sidebar untuk membukanya sebagai tab. Login seperti biasa di tab itu.
+3. Klik akun lain untuk membuka tab berikutnya. Pindah akun cukup klik tab atau nama akun di sidebar.
+4. Tombol **Tambah akun** untuk akun baru. Tombol titik tiga di baris akun untuk mengubah nama, URL awal, proxy, user-agent, catatan, atau menghapus akun.
+5. Address bar bisa diketik alamat atau kata kunci, lalu Enter.
+
+## Data sesi
+
+Tiap akun punya partisi sesi sendiri (cookie, localStorage, cache terpisah total antar akun) dan persisten di disk, jadi login tetap tersimpan setelah aplikasi ditutup. Data ada di folder userData aplikasi:
+
+`%APPDATA%\Athar Multi Login\` (daftar akun di `accounts.json`, data sesi per akun di subfolder `Partitions`).
+
+Menghapus akun dari aplikasi ikut menghapus data sesinya dari disk.
+
+## Proxy dan user-agent per akun
+
+Proxy opsional per akun, format `socks5://host:port` atau `http://host:port`. User-agent opsional per akun. Keduanya berlaku saat tab akun dibuka, jadi setelah mengubahnya tutup tab lalu buka lagi.
+
+## Batasan MVP
+
+- Dibangun dengan Electron, ukuran installer besar (puluhan MB) dibanding aplikasi WebView2. Dipilih karena isolasi sesi per akun, proxy per sesi, dan user-agent per akun didukung langsung.
+- Bukan anti-detect kelas AdsPower atau GoLogin. Sidik jari browser tidak dimanipulasi, tidak ada janji anti-ban dari platform mana pun.
+- Belum ada kunci aplikasi, backup sesi terenkripsi, dan shortcut desktop per akun. Menyusul sesuai revisi.
+- Installer belum ditandatangani, Windows SmartScreen mungkin menampilkan peringatan saat pertama dipasang.
+
+## Build
+
+Push ke `main` memicu GitHub Actions (windows-latest) yang membangun installer NSIS dan mengunggahnya sebagai artifact `AtharMultiLogin-Installer`.
