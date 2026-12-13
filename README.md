@@ -1,11 +1,11 @@
 # Athar Multi Login
 
-Aplikasi Windows untuk mengelola banyak akun login (Muse, Instagram, Facebook, Gmail, dan lainnya) dalam satu beranda. Sidebar akun terkunci di kiri, akun yang dibuka tampil sebagai tab di panel kanan.
+Aplikasi Windows untuk mengelola banyak akun login (Muse, Facebook, Threads, Instagram, X, dan Custom) dalam satu beranda. Sidebar akun terkunci di kiri, akun yang dibuka tampil sebagai tab di panel kanan.
 
 ## Cara pakai
 
 1. Pasang `AtharMultiLogin-Setup-0.2.0.exe`, lalu buka aplikasinya.
-2. Klik akun di sidebar untuk membukanya sebagai tab. Login seperti biasa di tab itu.
+2. Aplikasi mulai kosong tanpa akun bawaan. Klik **Tambah akun**, pilih platform (Muse, Facebook, Threads, Instagram, X, atau Custom dengan URL bebas), lalu klik nama akun di sidebar untuk membukanya sebagai tab dan login seperti biasa.
 3. Klik akun lain untuk membuka tab berikutnya. Pindah akun cukup klik tab atau nama akun di sidebar.
 4. Tombol **Tambah akun** untuk akun baru. Tombol titik tiga di baris akun untuk mengubah nama, URL awal, proxy, user-agent, catatan, atau menghapus akun.
 5. Address bar bisa diketik alamat atau kata kunci, lalu Enter.

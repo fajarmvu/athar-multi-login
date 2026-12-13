@@ -18,10 +18,11 @@ let webBounds = { x: 260, y: 84, width: 900, height: 600 };
 
 const PLATFORM_URLS = {
   Muse: 'https://muse.ai',
-  Instagram: 'https://www.instagram.com',
   Facebook: 'https://www.facebook.com',
-  Gmail: 'https://mail.google.com',
-  Lainnya: 'https://duckduckgo.com'
+  Threads: 'https://www.threads.net',
+  Instagram: 'https://www.instagram.com',
+  X: 'https://x.com',
+  Custom: ''
 };
 
 function userFile(name) { return path.join(app.getPath('userData'), name); }
@@ -33,15 +34,12 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2));
 }
 
-function seed() {
-  const mk = (name, platform) => ({ id: crypto.randomUUID(), name, platform, url: PLATFORM_URLS[platform], proxy: '', userAgent: '', note: '' });
-  return [mk('Muse1', 'Muse'), mk('Muse2', 'Muse'), mk('Instagram1', 'Instagram'),
-    mk('Instagram2', 'Instagram'), mk('Facebook1', 'Facebook'), mk('Gmail1', 'Gmail')];
-}
-
 function loadState() {
   const savedAccounts = readJson(userFile('accounts.json'), null);
-  accounts = Array.isArray(savedAccounts) && savedAccounts.length ? savedAccounts : seed();
+  // Tanpa akun bawaan: instalasi baru mulai kosong, user menambah sendiri.
+  // Daftar tersimpan yang sudah berisi tidak pernah dihapus atau ditimpa.
+  accounts = Array.isArray(savedAccounts) ? savedAccounts : [];
+  for (const a of accounts) if (!PLATFORM_URLS.hasOwnProperty(a.platform)) a.platform = 'Custom';
   if (!savedAccounts) saveAccounts();
   settings = { ...settings, ...readJson(userFile('settings.json'), {}) };
   const savedExt = readJson(userFile('extensions.json'), []);
@@ -307,12 +305,12 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
 // ---- IPC akun dan tab ----
 ipcMain.handle('accounts:list', () => accounts);
 ipcMain.handle('accounts:add', (_e, data) => {
-  const platform = PLATFORM_URLS[data.platform] ? data.platform : 'Lainnya';
+  const platform = PLATFORM_URLS.hasOwnProperty(data.platform) ? data.platform : 'Custom';
   const account = {
     id: crypto.randomUUID(),
     name: String(data.name || 'Akun baru').slice(0, 60),
     platform,
-    url: String(data.url || (platform === 'Lainnya' && settings.defaultUrl) || PLATFORM_URLS[platform]).slice(0, 500),
+    url: String(data.url || PLATFORM_URLS[platform] || settings.defaultUrl || '').slice(0, 500),
     proxy: String(data.proxy || '').slice(0, 200),
     userAgent: String(data.userAgent || '').slice(0, 300),
     note: String(data.note || '').slice(0, 300)

@@ -1,5 +1,6 @@
 const $ = (s) => document.querySelector(s);
-const PLATFORMS = ['Muse', 'Instagram', 'Facebook', 'Gmail', 'Lainnya'];
+const PLATFORMS = ['Muse', 'Facebook', 'Threads', 'Instagram', 'X', 'Custom'];
+const PLATFORM_URLS = { Muse: 'https://muse.ai', Facebook: 'https://www.facebook.com', Threads: 'https://www.threads.net', Instagram: 'https://www.instagram.com', X: 'https://x.com', Custom: '' };
 let accounts = [];
 let settings = { theme: 'system', defaultUrl: '', startup: 'empty', downloadDir: '', openTabs: [] };
 const openTabs = new Map(); // id -> state
@@ -70,7 +71,8 @@ function renderSidebar() {
       list.appendChild(row);
     }
   }
-  if (!list.children.length) list.innerHTML = '<p style="padding:8px;color:var(--muted)">Tidak ada akun cocok. Ubah kata pencarian atau tambah akun baru.</p>';
+  if (!accounts.length) list.innerHTML = '<p style="padding:8px;color:var(--muted)">Belum ada akun. Klik Tambah akun untuk membuat akun pertama, misalnya Muse, Facebook, Threads, Instagram, X, atau Custom.</p>';
+  else if (!list.children.length) list.innerHTML = '<p style="padding:8px;color:var(--muted)">Tidak ada akun cocok. Ubah kata pencarian atau tambah akun baru.</p>';
   $('#summary').textContent = `${accounts.length} akun, ${openTabs.size} sesi aktif`;
 }
 
@@ -158,7 +160,7 @@ function showDialog(account) {
   const f = $('#accountForm');
   f.name.value = account ? account.name : '';
   f.platform.value = account ? account.platform : 'Muse';
-  f.url.value = account ? account.url : (settings.defaultUrl || '');
+  f.url.value = account ? account.url : (settings.defaultUrl || PLATFORM_URLS.Muse);
   f.proxy.value = account ? account.proxy : '';
   f.userAgent.value = account ? account.userAgent : '';
   f.note.value = account ? account.note : '';
@@ -168,6 +170,12 @@ function showDialog(account) {
 }
 dialog.addEventListener('close', syncOverlay); // Batal, Escape, dan Simpan semua lewat sini
 $('#addBtn').addEventListener('click', () => showDialog(null));
+$('#accountForm').platform.addEventListener('change', (e) => {
+  const f = $('#accountForm');
+  const known = Object.values(PLATFORM_URLS);
+  if (!f.url.value || known.includes(f.url.value)) f.url.value = PLATFORM_URLS[e.target.value] || '';
+  if (e.target.value === 'Custom') f.url.focus();
+});
 $('#cancelBtn').addEventListener('click', () => dialog.close());
 $('#deleteBtn').addEventListener('click', async () => {
   if (!editingId) return;
@@ -187,6 +195,7 @@ $('#accountForm').addEventListener('submit', async (e) => {
     name: f.name.value, platform: f.platform.value, url: f.url.value,
     proxy: f.proxy.value, userAgent: f.userAgent.value, note: f.note.value
   };
+  if (data.platform === 'Custom' && !data.url.trim()) { toast('Platform Custom wajib mengisi URL awal.'); f.url.focus(); return; }
   if (editingId) await window.athar.updateAccount({ id: editingId, ...data });
   else await window.athar.addAccount(data);
   accounts = await window.athar.listAccounts();
