@@ -59,3 +59,7 @@ Batasan jujur: aplikasi berbasis Electron, jadi tidak semua API Chrome didukung 
 Dialog tambah/ubah akun sebelumnya tertutup view browsing native sehingga tidak bisa diisi dan halaman terasa terkunci. Sekarang view browsing disembunyikan selama dialog akun, Pengaturan, atau Ekstensi terbuka, lalu ditampilkan kembali setelah ditutup (termasuk lewat tombol Batal dan Escape).
 
 Tampilan v0.2.0 memakai tema gelap sebagai default (tema terang tetap tersedia), rel ikon sempit di paling kiri untuk Akun, Ekstensi, Pengaturan, dan ganti tema, serta sidebar daftar akun dengan pencarian, tombol tambah, dan filter platform.
+
+## Poles tampilan v0.4.0
+
+Token desain dirapikan memakai katalog NeedMCP. Style yang dipilih adalah Doze karena tangga permukaan gelapnya paling dekat dengan tampilan sekarang: canvas #151515, latar #1a1c1e, permukaan #2a2c2e, hover #35383b, aktif #3b3d40, radius 8/12/16, dan skala spacing kelipatan 4. Aksen oranye dipertahankan, digelapkan ke #c94f26 agar teks putih di atasnya mencapai kontras 4,5:1. Arah tampilan tidak berubah: gelap, rel ikon sempit, sidebar panel membulat, pencarian pill, tab pill, aksen oranye hemat.
